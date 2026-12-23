@@ -8,7 +8,8 @@ class MemoryPresetStore final : public PresetStore {
 public:
     std::vector<std::string> names() const override {
         std::vector<std::string> all;
-        for (const auto& [key, preset] : presets) all.push_back(preset.name);
+        for (const auto& [key, preset] : presets)
+            all.push_back(preset.name);
         return all;
     }
     bool contains(const std::string& name) const override { return presets.count(keyOf(name)) != 0; }
@@ -22,7 +23,8 @@ public:
     }
     bool rename(const std::string& from, const std::string& to) override {
         auto preset = read(from);
-        if (! preset) return false;
+        if (! preset)
+            return false;
         presets.erase(keyOf(from));
         preset->name = to;
         return write(*preset);
@@ -39,7 +41,8 @@ public:
 
 private:
     static std::string keyOf(std::string name) {
-        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        std::transform(name.begin(), name.end(), name.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         return name;
     }
     std::map<std::string, PresetData> presets;

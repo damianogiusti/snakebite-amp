@@ -4,6 +4,7 @@
 #include "Text.h"
 #include <array>
 
+// clang-format off: the tables read better as laid out by hand
 // One knob: parameter id, label, default 0..10.
 struct Knob { const char* id; const char* label; float initial; BilingualText help; };
 // Angry keeps the id "cream" so that saved sessions still open.

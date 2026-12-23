@@ -9,10 +9,15 @@ class SnakebiteWindow final : public juce::StandaloneFilterWindow {
 public:
     using StandaloneFilterWindow::StandaloneFilterWindow;
     void useSystemTitleBar() {
-        for (auto* c : getChildren()) if (auto* b = dynamic_cast<juce::TextButton*>(c)) b->setVisible(false); // "Options"
+        for (auto* c : getChildren())
+            if (auto* b = dynamic_cast<juce::TextButton*>(c))
+                b->setVisible(false); // "Options"
         // the window keeps its outer size when the bar changes: give the content its own back
-        const auto at = getPosition(); const int w = getContentComponent()->getWidth(), h = getContentComponent()->getHeight();
-        setUsingNativeTitleBar(true); setContentComponentSize(w, h); setTopLeftPosition(at);
+        const auto at = getPosition();
+        const int w = getContentComponent()->getWidth(), h = getContentComponent()->getHeight();
+        setUsingNativeTitleBar(true);
+        setContentComponentSize(w, h);
+        setTopLeftPosition(at);
     }
 };
 
@@ -48,36 +53,61 @@ class SnakebiteApp final : public juce::JUCEApplication, private juce::MenuBarMo
 public:
     SnakebiteApp() {
         juce::PropertiesFile::Options o; // the same file as before, so settings carry over
-        o.applicationName = JucePlugin_Name; o.filenameSuffix = ".settings"; o.osxLibrarySubFolder = "Application Support"; settings.setStorageParameters(o);
+        o.applicationName = JucePlugin_Name;
+        o.filenameSuffix = ".settings";
+        o.osxLibrarySubFolder = "Application Support";
+        settings.setStorageParameters(o);
     }
     const juce::String getApplicationName() override { return JucePlugin_Name; }
     const juce::String getApplicationVersion() override { return JucePlugin_VersionString; }
     bool moreThanOneInstanceAllowed() override { return true; }
     void anotherInstanceStarted(const juce::String&) override {}
     void initialise(const juce::String&) override {
-        if (lang::italian()) juce::LocalisedStrings::setCurrentMappings(new juce::LocalisedStrings(juce::String::fromUTF8(kItalian), false));
-        window = std::make_unique<SnakebiteWindow>(getApplicationName(), juce::Colours::black,
-            std::make_unique<juce::StandalonePluginHolder>(settings.getUserSettings(), false, juce::String{}, nullptr, juce::Array<juce::StandalonePluginHolder::PluginInOuts>{}, false));
-        window->useSystemTitleBar(); window->setVisible(true);
-       #if JUCE_MAC
+        if (lang::italian())
+            juce::LocalisedStrings::setCurrentMappings(
+                new juce::LocalisedStrings(juce::String::fromUTF8(kItalian), false));
+        window =
+            std::make_unique<SnakebiteWindow>(getApplicationName(), juce::Colours::black,
+                                              std::make_unique<juce::StandalonePluginHolder>(
+                                                  settings.getUserSettings(), false, juce::String{}, nullptr,
+                                                  juce::Array<juce::StandalonePluginHolder::PluginInOuts>{}, false));
+        window->useSystemTitleBar();
+        window->setVisible(true);
+#if JUCE_MAC
         setMacMainMenu(this);
-       #endif
+#endif
     }
     void shutdown() override {
-       #if JUCE_MAC
+#if JUCE_MAC
         setMacMainMenu(nullptr);
-       #endif
-        window = nullptr; settings.saveIfNeeded();
+#endif
+        window = nullptr;
+        settings.saveIfNeeded();
     }
     void systemRequestedQuit() override {
-        if (window != nullptr) window->pluginHolder->savePluginState();
-        if (juce::ModalComponentManager::getInstance()->cancelAllModalComponents()) juce::Timer::callAfterDelay(100, [] { if (auto* a = getInstance()) a->systemRequestedQuit(); });
-        else quit();
+        if (window != nullptr)
+            window->pluginHolder->savePluginState();
+        if (juce::ModalComponentManager::getInstance()->cancelAllModalComponents())
+            juce::Timer::callAfterDelay(100, [] {
+                if (auto* a = getInstance())
+                    a->systemRequestedQuit();
+            });
+        else
+            quit();
     }
+
 private:
     juce::StringArray getMenuBarNames() override { return {"Audio"}; }
-    juce::PopupMenu getMenuForIndex(int, const juce::String&) override { juce::PopupMenu m; m.addItem(1, Text{"Impostazioni audio...", "Audio settings..."}); return m; }
-    void menuItemSelected(int id, int) override { if (id == 1 && window != nullptr) window->pluginHolder->showAudioSettingsDialog(); }
-    juce::ApplicationProperties settings; std::unique_ptr<SnakebiteWindow> window;
+    juce::PopupMenu getMenuForIndex(int, const juce::String&) override {
+        juce::PopupMenu m;
+        m.addItem(1, Text{"Impostazioni audio...", "Audio settings..."});
+        return m;
+    }
+    void menuItemSelected(int id, int) override {
+        if (id == 1 && window != nullptr)
+            window->pluginHolder->showAudioSettingsDialog();
+    }
+    juce::ApplicationProperties settings;
+    std::unique_ptr<SnakebiteWindow> window;
 };
 JUCE_CREATE_APPLICATION_DEFINE(SnakebiteApp)

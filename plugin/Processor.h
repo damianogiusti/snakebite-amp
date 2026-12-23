@@ -54,8 +54,10 @@ private:
     std::vector<float> mono, swell;
     juce::CriticalSection setupLock; // impulse loading against prepare, never the audio thread
     std::atomic<float>* leadRaw[10] = {};
-    std::atomic<float>*inputRaw = {}, *outputRaw = {}, *gateRaw = {}, *roomRaw = {}, *cabRaw = {}, *cutRaw = {}, *volumeRaw = {};
-    std::atomic<float>* fxRaw[11] = {}; std::atomic<float>* pedalRaw[5] = {};
+    std::atomic<float>*inputRaw = {}, *outputRaw = {}, *gateRaw = {}, *roomRaw = {}, *cabRaw = {}, *cutRaw = {},
+    *volumeRaw = {};
+    std::atomic<float>* fxRaw[11] = {};
+    std::atomic<float>* pedalRaw[5] = {};
     juce::SmoothedValue<float> volume{1.0f};
     float lastRoom = -1, muteGain = 1;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SnakebiteProcessor)

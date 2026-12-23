@@ -16,6 +16,8 @@ struct Text : BilingualText {
     constexpr Text(const BilingualText& t) : BilingualText(t) {}
     operator juce::String() const { return juce::String::fromUTF8(italian() ? it : en); }
 };
-inline juce::String operator+(const Text& a, const juce::String& b) { return juce::String(a) + b; }
+inline juce::String operator+(const Text& a, const juce::String& b) {
+    return juce::String(a) + b;
+}
 } // namespace lang
 using lang::Text;

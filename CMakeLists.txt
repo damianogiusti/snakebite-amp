@@ -1,12 +1,20 @@
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
-project(Snakebite VERSION 0.1.0 LANGUAGES C CXX OBJC OBJCXX)
+project(Snakebite VERSION 0.1.0 LANGUAGES C CXX)
+
+# Off, only the parts without JUCE are built: engine, core and their tests.
+option(SNAKEBITE_INSTALL "Copy the AU and VST3 into ~/Library/Audio/Plug-Ins after building" ON)
+option(SNAKEBITE_PLUGIN "Build the standalone app, AU and VST3 (macOS)" ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
+
+# The amp's sound, header-only. Must stay free of JUCE.
+add_library(SnakebiteEngine INTERFACE)
+target_include_directories(SnakebiteEngine INTERFACE engine)
 
 # Controls, presets and their rules. Must stay free of JUCE.
 add_library(SnakebiteCore STATIC core/PresetLibrary.cpp)
@@ -14,10 +22,39 @@ target_include_directories(SnakebiteCore PUBLIC core)
 target_compile_options(SnakebiteCore PRIVATE -Wall -Wextra)
 
 enable_testing()
+find_package(Threads REQUIRED)
+
 add_executable(PresetLibraryTest tests/PresetLibraryTest.cpp)
 target_link_libraries(PresetLibraryTest PRIVATE SnakebiteCore)
 add_test(NAME PresetLibrary COMMAND PresetLibraryTest)
 
+add_executable(EngineTest tests/EngineTest.cpp)
+target_compile_options(EngineTest PRIVATE -ffp-contract=fast -Wall -Wextra)
+target_link_libraries(EngineTest PRIVATE SnakebiteEngine Threads::Threads)
+add_test(NAME Engine COMMAND EngineTest)
+
+# Bench tools: listening renders and measurements.
+foreach(tool render measure spectrum tuner)
+  add_executable(snakebite-${tool} tools/${tool}.cpp)
+  target_compile_options(snakebite-${tool} PRIVATE -ffp-contract=fast)
+  target_link_libraries(snakebite-${tool} PRIVATE SnakebiteEngine Threads::Threads)
+endforeach()
+
+if(EMSCRIPTEN)
+  # Tests and tools run under Node: real files, and one thread ready for the test that needs it.
+  foreach(program PresetLibraryTest EngineTest snakebite-render snakebite-measure snakebite-spectrum snakebite-tuner)
+    target_compile_options(${program} PRIVATE -pthread -msimd128)
+    target_link_options(${program} PRIVATE -pthread -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB -sPTHREAD_POOL_SIZE=2
+                        -sNODERAWFS=1 -sEXIT_RUNTIME=1)
+  endforeach()
+  target_compile_options(SnakebiteCore PRIVATE -pthread)
+endif()
+
+if(NOT SNAKEBITE_PLUGIN)
+  return()
+endif()
+
+enable_language(OBJC OBJCXX)
 add_subdirectory(external/JUCE EXCLUDE_FROM_ALL)
 
 juce_add_plugin(Snakebite
@@ -32,7 +69,7 @@ juce_add_plugin(Snakebite
   MICROPHONE_PERMISSION_ENABLED TRUE
   MICROPHONE_PERMISSION_TEXT "Snakebite needs the audio input to hear your guitar."
   PLIST_TO_MERGE "<plist><dict><key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array></dict></plist>"
-  COPY_PLUGIN_AFTER_BUILD TRUE)
+  COPY_PLUGIN_AFTER_BUILD ${SNAKEBITE_INSTALL})
 
 # rendered by art/make.sh
 juce_add_binary_data(SnakebiteImages SOURCES
