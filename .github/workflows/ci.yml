@@ -101,11 +101,14 @@ jobs:
           cp -R build-plugin/Snakebite_artefacts/Release/AU/Snakebite.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
           auval -strict -v aufx Snk1 Snkb
+      # Handing out the built plugin needs the maintainer's JUCE licence: they switch this on.
       - name: Pack
+        if: vars.PUBLISH_PLUGIN == 'true'
         run: |
           cd build-plugin/Snakebite_artefacts/Release
           ditto -c -k . "$RUNNER_TEMP/Snakebite-macos-arm64.zip"
       - uses: actions/upload-artifact@v7
+        if: vars.PUBLISH_PLUGIN == 'true'
         with:
           name: Snakebite-macos-arm64
           path: ${{ runner.temp }}/Snakebite-macos-arm64.zip
