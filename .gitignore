@@ -1,0 +1,10 @@
+build/
+build-plugin/
+.DS_Store
+
+# Listening tests and design drafts: they contain recordings and are not ours to publish
+renders/
+mockup/
+*.wav
+*.aif
+*.aiff

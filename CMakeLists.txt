@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.22)
+set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "")
+set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
+project(Snakebite VERSION 0.1.0 LANGUAGES C CXX OBJC OBJCXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+add_subdirectory(external/JUCE EXCLUDE_FROM_ALL)
+
+juce_add_plugin(Snakebite
+  PRODUCT_NAME "Snakebite"
+  COMPANY_NAME "Snakebite"
+  BUNDLE_ID com.snakebite.amp
+  PLUGIN_MANUFACTURER_CODE Snkb
+  PLUGIN_CODE Snk1
+  FORMATS Standalone AU VST3
+  AU_MAIN_TYPE kAudioUnitType_Effect
+  VST3_CATEGORIES Fx Distortion
+  MICROPHONE_PERMISSION_ENABLED TRUE
+  MICROPHONE_PERMISSION_TEXT "Snakebite needs the audio input to hear your guitar."
+  PLIST_TO_MERGE "<plist><dict><key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array></dict></plist>"
+  COPY_PLUGIN_AFTER_BUILD TRUE)
+
+# rendered by art/make.sh
+juce_add_binary_data(SnakebiteImages SOURCES
+  plugin/images/amp.jpg plugin/images/pedals.jpg plugin/images/board.jpg plugin/images/paper.jpg plugin/images/knob.png
+  plugin/images/selector.png plugin/images/toggle-on.png plugin/images/toggle-off.png
+  plugin/images/lamp-amber.png plugin/images/lamp-red.png plugin/images/lamp-board.png
+  plugin/fonts/BarlowCondensed-SemiBold.ttf)
+
+target_sources(Snakebite PRIVATE plugin/Processor.cpp plugin/Presets.cpp plugin/Language.mm plugin/Editor.cpp)
+target_sources(Snakebite_Standalone PRIVATE plugin/Standalone.cpp)
+target_include_directories(Snakebite PRIVATE engine plugin)
+target_compile_definitions(Snakebite PUBLIC
+  JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
+target_link_libraries(Snakebite
+  PRIVATE SnakebiteImages
+  PUBLIC juce::juce_audio_utils juce::juce_audio_formats
+         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+# Drives the real plugin code without a host: sound, state and a picture of the window.
+juce_add_console_app(SnakebiteTest PRODUCT_NAME "SnakebiteTest")
+target_sources(SnakebiteTest PRIVATE plugin/Test.cpp plugin/Processor.cpp plugin/Presets.cpp plugin/Language.mm plugin/Editor.cpp)
+target_include_directories(SnakebiteTest PRIVATE engine plugin tools)
+target_link_libraries(SnakebiteTest PRIVATE SnakebiteImages juce::juce_audio_utils juce::juce_audio_formats)
