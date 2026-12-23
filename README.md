@@ -35,7 +35,9 @@ Needs [Emscripten](https://emscripten.org) (CI uses 7.0.5) and any static web se
 
 Then open <http://localhost:8765>. Play a recording of a clean guitar, or your own guitar with headphones on.
 `-DSNAKEBITE_RIFF=/path/to/di.wav` adds a tape that plays that recording; none is included.
-Tried in Chrome only. Presets stay in the browser; an impulse response has to be loaded again at each visit.
+On a phone the amp gets an upright layout of its own. To open the page from another device it has to be served over
+HTTPS, or browsers leave out the audio engine and the guitar input. Tried by hand in Chrome on a Mac only.
+Presets stay in the browser; an impulse response has to be loaded again at each visit.
 
 ## Playing
 
@@ -58,7 +60,7 @@ Presets and the board are kept in `~/Library/Application Support/Snakebite`.
 | `plugin/` | JUCE adapters: host, window, preset files, standalone app |
 | `web/` | Browser adapters: audio worklet, page, preset storage |
 | `tests/`, `tools/` | Checks; bench measurements and offline rendering |
-| `art/` | Renderer of the window's pictures: `./art/make.sh 30` rebuilds `plugin/images` |
+| `art/` | Renderer of the window's pictures: `./art/make.sh 30` rebuilds `plugin/images` and `web/images` |
 
 Architecture, rules and tests are in [CONTRIBUTING.md](CONTRIBUTING.md). Engine and core build and test without JUCE:
 

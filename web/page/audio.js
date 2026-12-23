@@ -1,101 +1,126 @@
 // Where the guitar comes from and where the amp goes: the browser's audio graph.
+//
+// A graph is cheap to make once the engine is prepared, and it is thrown away
+// whenever the page has been in the background: phones take the output from a
+// page they hide and slow its audio thread down, and neither always recovers.
 const RIFF = "riff.wav";
+const TAIL_SECONDS = 2;      // what rings on after a stop, before the processor rests
+const RESUME_TIMEOUT = 2000; // ms
+
+const onTouchDevice = matchMedia("(pointer: coarse)").matches;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export class AudioRig {
   constructor(wasm, values) {
     this.wasm = wasm;
     this.values = values;
     this.onReport = () => {};
-    this.kind = null; // "riff", "file" or "guitar" while something plays
-    this.context = new AudioContext({ latencyHint: "interactive" }); // silent until resumed by a click
-    this.opening = this.build();
-    this.opening.catch(() => {}); // reported by open(), when somebody wants to play
+    this.onStopped = () => {};
+    this.kind = null;          // "riff", "file" or "guitar" while something plays
+    this.request = 0;          // the latest thing asked for: older ones give up
+    this.settings = new Map(); // what a new graph has to be told, by message type
+    this.engines = new Map();  // sample rate -> the prepared engine's memory
+    this.graph = this.makeGraph("interactive");
+    this.graph.ready.then(() => this.rest(), () => {}); // reported when somebody wants to play
+    document.addEventListener("visibilitychange", () => { if (document.hidden) this.leave(); });
   }
 
-  async open() {
-    const resumed = this.context.resume(); // first, while the click still counts
-    await this.opening;
-    await resumed;
+  // ---- the graph
+
+  makeGraph(latencyHint) {
+    const context = new AudioContext({ latencyHint });
+    const graph = { context, latencyHint, node: null };
+    graph.ready = this.addEngine(graph);
+    context.addEventListener("statechange", () => { // a call or another app took the output
+      if (graph === this.graph && context.state === "interrupted") this.leave();
+    });
+    return graph;
   }
 
-  async build() {
-    const [memory] = await Promise.all([this.prepareEngine(), this.context.audioWorklet.addModule("worklet.js")]);
-    this.node = new AudioWorkletNode(this.context, "snakebite", {
+  async addEngine(graph) {
+    const { context } = graph;
+    const [memory] = await Promise.all([this.prepareEngine(context.sampleRate), context.audioWorklet.addModule("worklet.js")]);
+    const node = new AudioWorkletNode(context, "snakebite", {
       numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: "explicit",
       processorOptions: { wasm: this.wasm, memory }
     });
     await new Promise((resolve, reject) => {
-      this.node.onprocessorerror = () => reject(new Error("The audio engine stopped"));
-      this.node.port.onmessage = ({ data }) => {
-        if (data.type === "ready") { this.latency = data.latency; resolve(); }
+      node.onprocessorerror = () => { reject(new Error("The audio engine stopped")); if (graph === this.graph) this.leave(); };
+      node.port.onmessage = ({ data }) => {
+        if (data.type === "ready") resolve();
         else if (data.type === "error") reject(new Error(data.message));
-        else this.onReport(data);
+        else if (graph === this.graph) this.onReport(data);
       };
     });
-    this.node.connect(this.context.destination);
-    this.send({ type: "values", values: this.values });
-    this.pending?.forEach(message => this.node.port.postMessage(message));
+    node.connect(context.destination);
+    node.port.postMessage({ type: "values", values: this.values });
+    this.settings.forEach(message => node.port.postMessage(message));
+    graph.node = node;
   }
 
-  prepareEngine() {
-    return new Promise((resolve, reject) => {
-      const worker = new Worker("prepare.js", { type: "module" });
-      worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
-      worker.onerror = event => { worker.terminate(); reject(new Error(event.message)); };
-      worker.postMessage({ wasm: this.wasm, values: this.values, sampleRate: this.context.sampleRate });
-    });
+  prepareEngine(sampleRate) {
+    if (!this.engines.has(sampleRate)) {
+      const engine = new Promise((resolve, reject) => {
+        const worker = new Worker("prepare.js", { type: "module" });
+        worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
+        worker.onerror = event => { worker.terminate(); this.engines.delete(sampleRate); reject(new Error(event.message)); };
+        worker.postMessage({ wasm: this.wasm, values: this.values, sampleRate });
+      });
+      this.engines.set(sampleRate, engine);
+    }
+    return this.engines.get(sampleRate);
   }
 
-  send(message) {
-    if (this.node) this.node.port.postMessage(message);
-    else if (message.type !== "values") (this.pending ??= []).push(message);
+  // A graph that is running. Must be called from a click: browsers only allow sound after one.
+  async open(kind) {
+    // Recordings can wait for a longer, safer buffer on a phone; a guitar can't.
+    const latencyHint = onTouchDevice && kind !== "guitar" ? "playback" : "interactive";
+    if (this.stale || this.graph.latencyHint !== latencyHint || this.graph.context.state === "closed") this.renew(latencyHint);
+    if (await this.runs(this.graph)) return this.graph;
+    this.renew(latencyHint);
+    if (await this.runs(this.graph)) return this.graph;
+    throw new Error("The audio output did not start");
   }
+
+  renew(latencyHint) {
+    if (this.graph.context.state !== "closed") this.graph.context.close();
+    this.graph = this.makeGraph(latencyHint);
+    this.stale = false;
+  }
+
+  async runs({ context, ready }) {
+    clearTimeout(this.resting);
+    const resumed = context.resume().catch(() => {}); // first, while the click still counts
+    await ready;
+    await Promise.race([resumed, wait(RESUME_TIMEOUT)]);
+    const start = context.currentTime;
+    for (const deadline = performance.now() + RESUME_TIMEOUT; performance.now() < deadline; await wait(20))
+      if (context.currentTime > start) return true;
+    return false;
+  }
+
+  // The page is hidden, or lost the output. A phone stops; a computer keeps playing behind other windows.
+  leave() {
+    this.stale = true;
+    if (onTouchDevice || this.graph.context.state !== "running") this.stop();
+  }
+
+  // The engine costs as much for silence as for music, so it stops when nothing plays.
+  rest() { if (!this.kind && this.graph.context.state === "running") this.graph.context.suspend(); }
+
+  // ---- settings
+
+  tell(message) { this.graph.node?.port.postMessage(message); }
+  keep(message) { this.settings.set(message.type, message); this.tell(message); }
 
   setValues(values) {
     this.values = values;
-    this.send({ type: "values", values });
+    this.tell({ type: "values", values });
   }
 
-  // The recording served next to the page, if there is one (see SNAKEBITE_RIFF in CMakeLists.txt).
-  static async hasRiff() { return (await fetch(RIFF, { method: "HEAD" })).ok; }
-
-  async playRiff() {
-    await this.open();
-    this.riff ??= await this.context.decodeAudioData(await (await fetch(RIFF)).arrayBuffer());
-    this.loop(this.riff, "riff");
-  }
-
-  async playFile(file) {
-    await this.open();
-    this.loop(await this.context.decodeAudioData(await file.arrayBuffer()), "file");
-  }
-
-  async playGuitar() {
-    // The browser's voice processing would ruin a guitar.
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-    });
-    await this.open();
-    this.stop();
-    this.stream = stream;
-    this.source = this.context.createMediaStreamSource(stream);
-    this.source.connect(this.node);
-    this.kind = "guitar";
-  }
-
-  loop(buffer, kind) {
-    this.stop();
-    this.source = new AudioBufferSourceNode(this.context, { buffer, loop: true });
-    this.source.connect(this.node);
-    this.source.start();
-    this.kind = kind;
-  }
-
-  stop() {
-    this.source?.disconnect();
-    this.source?.stop?.();
-    this.stream?.getTracks().forEach(track => track.stop());
-    this.source = this.stream = this.kind = null;
+  setTuning(on) {
+    this.keep({ type: "tuner", on });
+    this.keep({ type: "mute", on });
   }
 
   async loadImpulse(file) {
@@ -103,6 +128,56 @@ export class AudioRig {
     const audio = await decoder.decodeAudioData(await file.arrayBuffer());
     const samples = audio.getChannelData(0).slice(0, audio.sampleRate * 2);
     if (!samples.some(x => Math.abs(x) > 1e-6)) throw new Error("silent");
-    this.send({ type: "impulse", samples, rate: audio.sampleRate });
+    this.keep({ type: "impulse", samples, rate: audio.sampleRate });
+  }
+
+  // ---- sources
+
+  // The recording served next to the page, if there is one (see SNAKEBITE_RIFF in CMakeLists.txt).
+  static async hasRiff() { return (await fetch(RIFF, { method: "HEAD" })).ok; }
+
+  playRiff() { return this.playRecording("riff", async () => (await fetch(RIFF)).arrayBuffer()); }
+  playFile(file) { return this.playRecording("file", () => file.arrayBuffer()); }
+
+  playRecording(kind, read) {
+    return this.start(kind, async context => {
+      const buffer = await context.decodeAudioData(await read());
+      const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+      source.start();
+      return { source, release: () => source.stop() };
+    });
+  }
+
+  playGuitar() {
+    return this.start("guitar", async context => {
+      // The browser's voice processing would ruin a guitar.
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const release = () => stream.getTracks().forEach(track => track.stop());
+      stream.getTracks().forEach(track => track.addEventListener("ended", () => this.stop())); // unplugged
+      return { source: context.createMediaStreamSource(stream), release };
+    });
+  }
+
+  async start(kind, makeSource) {
+    this.stop();
+    const request = this.request;
+    const { context, node } = await this.open(kind);
+    const playing = await makeSource(context);
+    if (request !== this.request || context !== this.graph.context) { playing.release(); return; } // changed their mind meanwhile
+    playing.source.connect(node);
+    this.playing = playing;
+    this.kind = kind;
+  }
+
+  stop() {
+    ++this.request;
+    this.playing?.source.disconnect();
+    this.playing?.release();
+    this.playing = this.kind = null;
+    clearTimeout(this.resting);
+    this.resting = setTimeout(() => this.rest(), TAIL_SECONDS * 1000);
+    this.onStopped();
   }
 }

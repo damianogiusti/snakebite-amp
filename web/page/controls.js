@@ -117,9 +117,9 @@ const CABINETS = [["OFF", 0], ["APPETITE", 1], ["ILLUSION", 3], ["APOCALYPTIC", 
 const ANGLES = [-110, -55, 0, 55, 110];
 
 export class CabinetSelector {
-  constructor(parent, help, onChange) {
+  constructor(parent, help, onChange, { x, y }) {
     this.onChange = onChange;
-    this.root = element(parent, "div", "selector", { role: "slider", tabindex: 0, "aria-label": "Cabinet", "data-help": help });
+    this.root = element(parent, "div", "selector", { x, y, role: "slider", tabindex: 0, "aria-label": "Cabinet", "data-help": help });
     this.root.innerHTML = `<svg width="190" height="134" font-family="Lettering" font-size="11.5" fill="#efe8da" stroke="none">${CABINETS.map(([label], i) => {
       const a = ANGLES[i] * Math.PI / 180, s = Math.sin(a), k = Math.cos(a), anchor = i < 2 ? "end" : i > 2 ? "start" : "middle";
       return `<g><line stroke="#efe8da" stroke-width="1.5" x1="${80 + 37 * s}" y1="${81 - 37 * k}" x2="${80 + 42 * s}" y2="${81 - 42 * k}"/>
@@ -170,16 +170,26 @@ export class Sheet {
 
   open(title, { x, y }, content) {
     this.close();
-    this.shade = element(this.stage, "div", "shade");
+    this.shade = element(document.body, "div", "shade");
     this.shade.addEventListener("pointerdown", e => { if (e.target === this.shade) this.close(); });
     this.escape = e => { if (e.key === "Escape") this.close(); };
     addEventListener("keydown", this.escape);
     const sheet = element(this.shade, "div", "sheet", { role: "dialog", "aria-label": title });
     sheet.innerHTML = this.hand(title, 22, 312, "rgba(163,35,26,.88)", 34);
     content(sheet);
-    const height = sheet.offsetHeight;
-    sheet.style.left = `${Math.min(1120 - 384, Math.max(24, x - 180))}px`;
-    sheet.style.top = `${Math.min(724 - 24 - height, Math.max(24, y - height / 2))}px`;
+    this.keepInSight(sheet, x, y);
+  }
+
+  // Near what was pressed, but always inside the part of the page that shows.
+  keepInSight(sheet, x, y) {
+    const { clientWidth, clientHeight } = this.shade, stage = this.stage.getBoundingClientRect(), margin = 12;
+    const onStage = stage.width / this.stage.offsetWidth, scale = Math.max(0.8, onStage); // still readable, still easy to hit
+    sheet.style.scale = scale;
+    sheet.querySelector(".rows").style.maxHeight = `${Math.min(520, (clientHeight - 2 * margin) / scale - (sheet.offsetHeight - sheet.querySelector(".rows").offsetHeight))}px`;
+    const width = sheet.offsetWidth * scale, height = sheet.offsetHeight * scale;
+    const clamp = (value, high) => Math.max(margin, Math.min(high - margin, value));
+    sheet.style.left = `${clamp(stage.left + x * onStage - width / 2, clientWidth - width)}px`;
+    sheet.style.top = `${clamp(stage.top + y * onStage - height / 2, clientHeight - height)}px`;
   }
 
   fill(sheet, rows) {

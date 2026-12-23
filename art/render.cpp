@@ -1,6 +1,7 @@
 // Offline renderer for the plugin's artwork: the amp, the knob frames and the
 // toggle switch are height fields lit by a photo-studio environment.
-// render head|knob|lever mask.pgm out.pam   (lengths are in window points)
+// render head mask.pgm out.pam samples ink.pgm plate [tall], or knob|lever|selector|lamp   (lengths are in window
+// points)
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -162,7 +163,7 @@ static float round_(float depth, float r) {
         return 0;
     const float t = 1 - max(depth, 0.f) / r;
     return -r * (1 - std::sqrt(max(0.f, 1 - t * t)));
-}                                        // drop near an edge
+} // drop near an edge
 static float leather(float x, float y) { // pebbled vinyl
     x += 1.6f * noise(x * .22f, y * .22f, 7);
     y += 1.6f * noise(x * .22f, y * .22f, 8);
@@ -206,18 +207,64 @@ static void screw(Point& p, float x, float y, float cx, float cy, float base, fl
 }
 
 // ---- scenes
-static constexpr float W = 1120, H = 724;
+// Where things are, in window points. The wide sheets belong to the plugin's
+// window and to large screens, the tall ones to a phone held upright. The
+// controls are laid over them by plugin/Editor.cpp and web/page/layouts.js.
+struct Sheet {
+    float w, h;
+    float edge, frame;                                       // box and white piping, from the sides
+    float handle;                                            // half its length
+    float headTop, clothBottom, headBottom;                  // the amp
+    float cabEdge, cabFrame, cabTop, cabBottom;              // the panel in the cabinet under it
+    float presetX, presetY, impulseX, impulseY;              // tapes
+    float lampAX, lampBX, lampY, setX, setY;                 // input and output lamps, Set button
+    float jackAX, jackBX, jackY;                             // cables
+    float boardTop, goldBottom, boardBottom, cableX, cableY; // the footswitch board
+    float slotLeft, slotPitchX, slotTop, slotPitchY, tape;   // footswitches, and the tape above them
+    int perRow;
+    float pedalTop, pedalPitchY;
+};
+static constexpr Sheet kWide{1120, 724, 40,  72,  186, 84,  306, 482, 26,  62,   512, 668, 962,
+                             282,  787, 600, 161, 489, 538, 166, 643, 884, 1008, 588, 66,  168,
+                             700,  985, 134, 176, 192, 340, 246, 104, 5,   196,  0};
+static constexpr Sheet kTallAmp{480, 1180, 12,  38,  150, 84,  246, 672, 4,   34,  702, 1150,
+                                340, 224,  350, 946, 120, 432, 738, 125, 843, 110, 370, 1072};
+static constexpr Sheet tallBoard(float height) {
+    Sheet s = kTallAmp;
+    s.h = height;
+    s.edge = 18; // the board's own box sits 6 points further out
+    s.frame = 46;
+    s.boardTop = 34;
+    s.goldBottom = 136;
+    s.boardBottom = height - 14;
+    s.cableX = 392;
+    s.cableY = 102;
+    s.slotLeft = 144;
+    s.slotPitchX = 192;
+    s.slotTop = 252;
+    s.slotPitchY = 140;
+    s.tape = 84;
+    s.perRow = 2;
+    s.pedalTop = 156;
+    s.pedalPitchY = 464;
+    return s;
+}
+static constexpr Sheet kTallBoard = tallBoard(904), kTallPedals = tallBoard(1592);
+static Sheet gSheet = kWide;
+static float& W = gSheet.w;
+static float& H = gSheet.h;
 static std::vector<float> mask;
 static int mw = 0, mh = 0; // logo: distance inside the letters, in points
 static Point head(float x, float y) {
+    const Sheet& s = gSheet;
     Point p;
     p.h = -70 + 1.5f * fbm(x * .02f, y * .02f, 11);
     p.m = Wall;
     // cabinet the amp stands on
-    if (const float d = box(x, y, 26, 482, W - 26, 770, 14); d < 0) {
+    if (const float d = box(x, y, s.cabEdge, s.headBottom, W - s.cabEdge, H + 46, 14); d < 0) {
         p.m = Tolex;
         p.h = 6 + round_(-d, 13) + leather(x + 311, y);
-        const float in = box(x, y, 62, 512, W - 62, 668, 5);
+        const float in = box(x, y, s.cabFrame, s.cabTop, W - s.cabFrame, s.cabBottom, 5);
         if (in < 4) {
             p.m = Piping;
             const float q = in - 1.2f;
@@ -230,38 +277,41 @@ static Point head(float x, float y) {
         if (in < -2.2f) {
             p.m = Black;
             p.h = 1 + .02f * noise(x * .05f, y * 6, 21);
-            for (float sx : {76.f, W - 76})
-                for (float sy : {526.f, 654.f})
+            for (float sx : {s.cabFrame + 14, W - s.cabFrame - 14})
+                for (float sy : {s.cabTop + 14, s.cabBottom - 14})
                     screw(p, x, y, sx, sy, 1, sx + sy);
         }
     }
     // handle: strap between two steel ends
     if (y < 100) {
-        const float t = (x - W / 2) / 170, bow = 62 + 17 * std::pow(std::abs(t), 3.2f), dy = y - bow;
+        const float t = (x - W / 2) / (s.handle - 16), bow = 62 + 17 * std::pow(std::abs(t), 3.2f), dy = y - bow;
         if (std::abs(t) < 1.06f && std::abs(dy) < 8.5f) {
             p.m = Strap;
             p.h = 22 + 8 * std::sqrt(max(0.f, 1 - dy * dy / 73)) + .5f * leather(x * 1.3f, y * 1.3f) -
                   (std::abs(std::abs(dy) - 5) < .5f ? .8f : 0);
         }
-        for (float s : {-1.f, 1.f})
-            if (const float d = box(x, y, W / 2 + s * 186 - 24, 70, W / 2 + s * 186 + 24, 90, 4); d < 0) {
+        for (float side : {-1.f, 1.f})
+            if (const float d = box(x, y, W / 2 + side * s.handle - 24, 70, W / 2 + side * s.handle + 24, 90, 4);
+                d < 0) {
                 p.m = Steel;
                 p.h = 32 + round_(-d, 5);
             }
     }
     // head
-    if (const float d = box(x, y, 40, 84, W - 40, 482, 15); d < 0) {
+    if (const float d = box(x, y, s.edge, s.headTop, W - s.edge, s.headBottom, 15); d < 0) {
         p.m = Tolex;
         p.h = 40 + round_(-d, 15) + leather(x, y);
         // moulded corner protectors
-        const float ex = min(x - 40, W - 40 - x), ey = min(y - 84, 482 - y);
+        const float ex = min(x - s.edge, W - s.edge - x), ey = min(y - s.headTop, s.headBottom - y);
         if (ex < 31 && ey < 31 && ex + ey < 47) {
             const float e = min(min(31 - ex, 31 - ey), (47 - ex - ey) * .7f);
             p.m = Plastic;
             p.h = 40 + round_(-d, 17) + 3.2f * std::sqrt(smooth(0, 5, e)) + .05f * noise(x * 3, y * 3, 9);
-            screw(p, x, y, x < W / 2 ? 57.5f : W - 57.5f, y < 283 ? 101.5f : 464.5f, 43.4f, x < W / 2 ? .5f : 1.1f);
+            screw(p, x, y, x < W / 2 ? s.edge + 17.5f : W - s.edge - 17.5f,
+                  y < (s.headTop + s.headBottom) / 2 ? s.headTop + 17.5f : s.headBottom - 17.5f, 43.4f,
+                  x < W / 2 ? .5f : 1.1f);
         }
-        const float in = box(x, y, 72, 114, W - 72, 456, 7);
+        const float in = box(x, y, s.frame, s.headTop + 30, W - s.frame, s.headBottom - 26, 7);
         if (in < 5.2f) {
             const float q = in - 1.9f;
             if (std::abs(q) < 3.3f) {
@@ -270,24 +320,24 @@ static Point head(float x, float y) {
             }
         }
         if (in < -1.4f) {
-            if (y < 306) {
+            if (y < s.clothBottom) {
                 p.m = Cloth;
                 p.h = 27 + weave(x, y) + 1.0f * noise(x * .012f, y * .02f, 14);
-            } else if (y < 311.5f) {
+            } else if (y < s.clothBottom + 5.5f) {
                 p.m = Piping;
-                const float q = y - 308.8f;
+                const float q = y - s.clothBottom - 2.8f;
                 p.h = 29 + std::sqrt(max(0.f, 7.6f - q * q));
             } else {
                 p.m = Gold;
-                const float e = min(min(-in - 1.4f, y - 311.5f), 60.f);
+                const float e = min(min(-in - 1.4f, y - s.clothBottom - 5.5f), 60.f);
                 p.h = 28 + round_(e, 1.4f);
-                for (float sx : {84.f, W - 84})
-                    for (float sy : {325.f, 442.f})
+                for (float sx : {s.frame + 12, W - s.frame - 12})
+                    for (float sy : {s.clothBottom + 19, s.headBottom - 40})
                         screw(p, x, y, sx, sy, 28, sx * .7f + sy);
             }
         }
     }
-    if (mw && y > 116 && y < 304) { // logo on two studs, clear of the cloth
+    if (mw && y > s.headTop + 32 && y < s.clothBottom - 2) { // logo on two studs, clear of the cloth
         const float u = x / W * mw, v = y / H * mh;
         const int i = std::clamp(int(u), 0, mw - 2), j = std::clamp(int(v), 0, mh - 2);
         const float a = u - i, b = v - j;
@@ -303,10 +353,10 @@ static Point head(float x, float y) {
 // ---- player view: a floor board with two rows of five footswitches
 static std::vector<float> inked; // marker writing, 0..1, same size as the logo mask
 static float slotX(int i) {
-    return 176 + 192.f * float(i % 5);
+    return gSheet.slotLeft + gSheet.slotPitchX * float(i % gSheet.perRow);
 }
 static float slotY(int i) {
-    return i < 5 ? 340.f : 586.f;
+    return gSheet.slotTop + gSheet.slotPitchY * float(i / gSheet.perRow);
 } // switch centre; tape sits 104 above, lamp 52
 static thread_local float tTurn = 0;
 static bool gLit = false;
@@ -433,14 +483,15 @@ static void jack(Point& p, float x, float y, float cx, float cy, float dir,
     }
 }
 static Point hardware(float x, float y) {
+    const Sheet& s = gSheet;
     Point p = head(x, y);
     const float base = 1;
-    strip(p, x, y, 962, 282, 76, -2.2f, 29.2f, 4); // preset name on the cloth
+    strip(p, x, y, s.presetX, s.presetY, 76, -2.2f, 29.2f, 4); // preset name on the cloth
     {
-        strip(p, x, y, 787, 600, 60, 1.6f, base + .8f, 9); // impulse name
-        lamp(p, x, y, 161, 538, 3.8f, base, LedOff);
-        lamp(p, x, y, 489, 538, 3.8f, base, LedOff);
-        if (const float q = std::hypot(x - 166, y - 643); q < 7.5f) {
+        strip(p, x, y, s.impulseX, s.impulseY, 60, 1.6f, base + .8f, 9); // impulse name
+        lamp(p, x, y, s.lampAX, s.lampY, 3.8f, base, LedOff);
+        lamp(p, x, y, s.lampBX, s.lampY, 3.8f, base, LedOff);
+        if (const float q = std::hypot(x - s.setX, y - s.setY); q < 7.5f) {
             p.m = Steel;
             p.h = base + 2 + round_(7.5f - q, 1);
             if (q < 5) {
@@ -449,8 +500,8 @@ static Point hardware(float x, float y) {
             }
         }
     }
-    jack(p, x, y, 884, 588, 1, base);
-    jack(p, x, y, 1008, 588, 1, base);
+    jack(p, x, y, s.jackAX, s.jackY, 1, base);
+    jack(p, x, y, s.jackBX, s.jackY, 1, base);
     return p;
 }
 
@@ -490,22 +541,26 @@ static void stomp(Point& p, float dx, float dy, int k, float base) { // footswit
 }
 static bool gStrips = true;
 static Point board(float x, float y) {
+    const Sheet& s = gSheet;
+    const float edge = s.edge - 6, frame = s.frame - 8;
     Point p;
     p.h = -70 + 1.5f * fbm(x * .02f, y * .02f, 11);
     p.m = Wall;
-    const float d = box(x, y, 34, 66, W - 34, 700, 16);
+    const float d = box(x, y, edge, s.boardTop, W - edge, s.boardBottom, 16);
     if (d >= 0)
         return p;
     p.m = Tolex;
     p.h = 40 + round_(-d, 15) + leather(x + 77, y + 31);
-    const float ex = min(x - 34, W - 34 - x), ey = min(y - 66, 700 - y);
+    const float ex = min(x - edge, W - edge - x), ey = min(y - s.boardTop, s.boardBottom - y);
     if (ex < 31 && ey < 31 && ex + ey < 47) {
         const float e = min(min(31 - ex, 31 - ey), (47 - ex - ey) * .7f);
         p.m = Plastic;
         p.h = 40 + round_(-d, 17) + 3.2f * std::sqrt(smooth(0, 5, e));
-        screw(p, x, y, x < W / 2 ? 51.5f : W - 51.5f, y < 380 ? 83.5f : 682.5f, 43.4f, x < W / 2 ? .5f : 1.1f);
+        screw(p, x, y, x < W / 2 ? edge + 17.5f : W - edge - 17.5f,
+              y < (s.boardTop + s.boardBottom) / 2 ? s.boardTop + 17.5f : s.boardBottom - 17.5f, 43.4f,
+              x < W / 2 ? .5f : 1.1f);
     }
-    const float in = box(x, y, 64, 94, W - 64, 672, 7);
+    const float in = box(x, y, frame, s.boardTop + 28, W - frame, s.boardBottom - 28, 7);
     if (in < 5.2f) {
         const float q = in - 1.9f;
         if (std::abs(q) < 3.3f) {
@@ -515,24 +570,24 @@ static Point board(float x, float y) {
     }
     if (in >= -1.4f)
         return p;
-    if (y < 168) {
+    if (y < s.goldBottom) {
         p.m = Gold;
-        p.h = 28 + round_(min(min(-in - 1.4f, 168 - y), 60.f), 1.4f);
-        for (float sx : {78.f, W - 78})
-            screw(p, x, y, sx, 131, 28, sx);
-    } else if (y < 173.5f) {
+        p.h = 28 + round_(min(min(-in - 1.4f, s.goldBottom - y), 60.f), 1.4f);
+        for (float sx : {frame + 14, W - frame - 14})
+            screw(p, x, y, sx, s.goldBottom - 37, 28, sx);
+    } else if (y < s.goldBottom + 5.5f) {
         p.m = Piping;
-        const float q = y - 170.8f;
+        const float q = y - s.goldBottom - 2.8f;
         p.h = 29 + std::sqrt(max(0.f, 7.6f - q * q));
         return p;
     } else {
         p.m = Black;
         p.h = 27 + .02f * noise(x * .05f, y * 6, 21);
-        for (float sx : {78.f, W - 78})
-            for (float sy : {188.f, 658.f})
+        for (float sx : {frame + 14, W - frame - 14})
+            for (float sy : {s.goldBottom + 20, s.boardBottom - 42})
                 screw(p, x, y, sx, sy, 27, sx + sy);
     }
-    if (mw && y > 100 && y < 166) { // small raised logo on the gold strip
+    if (mw && y > s.goldBottom - 68 && y < s.goldBottom - 2) { // small raised logo on the gold strip
         const float u = x / W * mw, v = y / H * mh;
         const int i = std::clamp(int(u), 0, mw - 2), j = std::clamp(int(v), 0, mh - 2);
         const float a = u - i, b = v - j;
@@ -550,7 +605,7 @@ static Point board(float x, float y) {
                 continue;
             // torn tape, each strip at its own angle
             const float a = (rnd(k, 3, 61) > .5f ? 1.f : -1.f) * (1.1f + 1.7f * rnd(k, 4, 61)) * float(M_PI) / 180,
-                        tx = dx - 3 * (rnd(k, 5, 61) - .5f), ty = dy + 104;
+                        tx = dx - 3 * (rnd(k, 5, 61) - .5f), ty = dy + s.tape;
             const float u = tx * std::cos(a) + ty * std::sin(a), v = -tx * std::sin(a) + ty * std::cos(a);
             const float tear =
                             2.6f * (noise(v * .55f, float(k), 71) - .5f) + 1.6f * (noise(v * 1.9f, float(k), 72) - .5f),
@@ -568,33 +623,41 @@ static Point board(float x, float y) {
 }
 static Point boardWithCable(float x, float y) {
     Point p = board(x, y);
-    jack(p, x, y, 985, 134, -1, 28);
+    jack(p, x, y, gSheet.cableX, gSheet.cableY, -1, 28);
     return p;
+}
+static float pedalX(int k) { // a fifth one alone on its row stands in the middle
+    return gSheet.perRow == 2 && k == 4 ? W / 2 : slotX(k);
+}
+static float pedalY(int k) {
+    return gSheet.pedalTop + gSheet.pedalPitchY * float(k / gSheet.perRow);
 }
 static Point pedals(float x, float y) { // five stomp boxes on the same board, patched together
     Point p = board(x, y);
     const float base = 27, top = base + 34;
     for (int k = 0; k < 4; ++k) {
-        const float a = slotX(k) + 80, b = slotX(k + 1) - 80,
-                    dy = y - 300 - 5 * std::sin((x - a) / (b - a) * float(M_PI));
+        if (k / gSheet.perRow != (k + 1) / gSheet.perRow)
+            continue;
+        const float a = pedalX(k) + 80, b = pedalX(k + 1) - 80,
+                    dy = y - pedalY(k) - 104 - 5 * std::sin((x - a) / (b - a) * float(M_PI));
         if (x > a && x < b && std::abs(dy) < 8) {
             p.m = Strap;
             p.h = base + 10 + std::sqrt(max(0.f, 64 - dy * dy));
         }
     }
     for (int k = 0; k < 5; ++k) {
-        const float cx = slotX(k);
-        const float d = box(x, y, cx - 85, 196, cx + 85, 648, 10);
+        const float cx = pedalX(k), cy = pedalY(k);
+        const float d = box(x, y, cx - 85, cy, cx + 85, cy + 452, 10);
         if (d >= 0)
             continue;
         p.m = Paint0 + k;
         p.h = top + round_(-d, 8) + .30f * fbm(x * .55f, y * .55f, 91 + k); // hammered finish
         for (float sx : {-74.f, 74.f})
-            for (float sy : {208.f, 636.f})
-                screw(p, x, y, cx + sx, sy, top, cx + sx * .3f + sy);
-        stomp(p, x - cx, y - 592, k, top);
+            for (float sy : {12.f, 440.f})
+                screw(p, x, y, cx + sx, cy + sy, top, cx + sx * .3f + cy + sy);
+        stomp(p, x - cx, y - cy - 396, k, top);
     }
-    jack(p, x, y, 985, 134, -1, 28);
+    jack(p, x, y, gSheet.cableX, gSheet.cableY, -1, 28);
     return p;
 }
 static constexpr float SS = 84, LS = 20;
@@ -832,6 +895,9 @@ int main(int argc, char** argv) {
     const std::string what = argv[1];
     const int spp = argc > 4 ? atoi(argv[4]) : 12;
     if (what == "head") {
+        const int plate = argc > 6 ? atoi(argv[6]) : 0;
+        if (argc > 7 && std::string(argv[7]) == "tall")
+            gSheet = plate == 1 ? kTallAmp : plate == 3 ? kTallPedals : kTallBoard;
         if (FILE* f = std::fopen(argv[2], "rb")) {
             int top;
             if (std::fscanf(f, "P5 %d %d %d", &mw, &mh, &top) == 3) {
@@ -874,9 +940,9 @@ int main(int argc, char** argv) {
                 }
                 std::fclose(f);
             }
-            gPlate = argc > 6 ? atoi(argv[6]) : 0;
+            gPlate = plate;
             gCx = W / 2;
-            gCy = gPlate == 1 ? 250 : 380;
+            gCy = H > W ? H * .4f : gPlate == 1 ? 250 : 380;
             gStrips = gPlate != 3;
             save(gPlate == 3 ? render(pedals, W, H, 2, 2, spp, false)
                  : gPlate    ? render(hardware, W, H, 2, 2, spp, false)

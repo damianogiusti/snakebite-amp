@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuilds plugin/images from the 3D scenes. Quality: ./art/make.sh [samples]
+# Rebuilds plugin/images and web/images from the 3D scenes. Quality: ./art/make.sh [samples]
 cd "$(dirname "$0")/.." && mkdir -p build/art && O=build/art
 clang++ -arch arm64 -std=c++17 -O3 -ffast-math -o $O/render art/render.cpp || exit 1
 arch -arm64 /usr/bin/python3 - <<'P'
@@ -26,6 +26,11 @@ N=${1:-12}
 $O/render head $O/logo.pgm $O/amp.pam $((N * 2)) $O/blank.pgm 1
 $O/render head $O/board-logo.pgm $O/pedals.pam $((N * 2)) $O/pedal-names.pgm 3
 $O/render head $O/board-logo.pgm $O/board.pam $((N * 2)) $O/blank.pgm
+# the same three upright, for phones
+arch -arm64 /usr/bin/python3 art/masks.py $O
+$O/render head $O/tall-logo.pgm $O/tall-amp.pam $((N * 2)) $O/tall-blank.pgm 1 tall
+$O/render head $O/tall-pedals-logo.pgm $O/tall-pedals.pam $((N * 2)) $O/tall-pedal-names.pgm 3 tall
+$O/render head $O/tall-board-logo.pgm $O/tall-board.pam $((N * 2)) $O/tall-board-blank.pgm 0 tall
 [ -z "$2" ] && $O/render knob - $O/knob.pam $N
 $O/render lever - $O/lever $N; $O/render selector - $O/selector $((N * 3)); $O/render lamp - $O/lamp- $((N * 3))
 arch -arm64 /usr/bin/python3 - <<'P'
@@ -36,6 +41,8 @@ o='plugin/images/'
 load('build/art/amp.pam').convert('RGB').save(o+'amp.jpg',quality=93,subsampling=0)
 load('build/art/pedals.pam').convert('RGB').save(o+'pedals.jpg',quality=93,subsampling=0)
 load('build/art/board.pam').convert('RGB').save(o+'board.jpg',quality=93,subsampling=0)
+os.makedirs('web/images',exist_ok=True)
+for n in ('amp','pedals','board'): load(f'build/art/tall-{n}.pam').convert('RGB').save(f'web/images/tall-{n}.jpg',quality=88)
 for n in ('knob','lever-lead','lever-clean','lamp-amber','lamp-red','lamp-board'):
     if os.path.exists(f'build/art/{n}.pam'): load(f'build/art/{n}.pam').save(o+{'lever-lead':'toggle-on','lever-clean':'toggle-off'}.get(n,n)+'.png')
 # a folded sheet of paper for the menus, 460 x 640 points

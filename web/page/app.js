@@ -2,6 +2,7 @@
 import { AudioRig } from "./audio.js";
 import { CabinetSelector, Knob, Lamp, Sheet, Tape, element, print, spot } from "./controls.js";
 import { loadDomain } from "./engine.js";
+import { isPhone, layoutFor, WIDE } from "./layouts.js";
 import { useGlyphs } from "./marker.js";
 import { Tuner } from "./tuner.js";
 
@@ -10,7 +11,6 @@ const t = (it, en) => italian ? it : en;
 const localised = text => t(text.it, text.en);
 const TAPE_ANGLES = [2.33, -2.34, 1.98, 1.82, -1.94, 1.86, 1.51, 1.8, -1.6, 1.63];
 const IMPULSE_CABINET = 2, TARGET_PEAK = -10, LEVEL_SECONDS = 5;
-const slotCentre = i => ({ x: 176 + 192 * (i % 5), y: i < 5 ? 340 : 586 });
 const MESSAGES = {
   EmptyName: ["Inserire un nome", "Enter a name"],
   NameTaken: ["Nome già in uso", "Name already in use"],
@@ -33,30 +33,68 @@ function stripOutline(degrees) {
 class App {
   constructor(domain, stage, hasRiff) {
     this.domain = domain;
+    this.stage = stage;
+    this.hasRiff = hasRiff;
     this.presets = domain.presets;
     this.parameters = domain.catalogue.parameters;
     this.indexOf = new Map(this.parameters.map((p, i) => [p.id, i]));
     this.values = Float32Array.from(this.parameters, p => p.initial);
-    this.controls = new Map(); // parameter id -> show(value)
     this.rig = new AudioRig(domain.wasm, this.values);
     this.rig.onReport = report => this.hear(report);
+    this.rig.onStopped = () => this.refreshSources();
     this.impulse = "";
     this.sheet = new Sheet(stage);
+    this.shown = "amp";
+    this.listenForHelp(document.body);
+    this.fit();
+    this.loadPreset(this.presets.names().factory[0]);
+    addEventListener("resize", () => this.fit());
+  }
+
+  // ---- building
+
+  // Large screens show a whole view at once; on a phone, either way up, it fills the width and scrolls.
+  fit() {
+    if (document.activeElement?.closest(".typed")) return; // that was the on-screen keyboard
+    const width = document.documentElement.clientWidth, layout = layoutFor(width, innerHeight);
+    if (layout !== this.layout) this.build(layout);
+    const compact = isPhone(width, innerHeight);
+    document.body.className = `${layout.name} ${compact ? "compact" : ""}`;
+    const footer = this.footer.offsetHeight;
+    const scale = compact ? width / layout.width : Math.min(width / layout.width, (innerHeight - footer) / layout.height, 1.6);
+    this.stage.style.setProperty("--scale", scale);
+    this.scale = scale;
+    this.place();
+  }
+
+  place() {
+    const { width, pictures } = this.layout, height = pictures[this.shown][1], frame = this.stage.parentElement;
+    Object.assign(this.stage.style, { width: `${width}px`, height: `${height}px` });
+    Object.assign(frame.style, { width: `${width * this.scale}px`, height: `${height * this.scale}px` });
+  }
+
+  build(layout) {
+    this.layout = layout;
+    this.sheet.close();
+    this.tuner?.root.hidden === false && this.rig.setTuning(false);
+    this.stage.replaceChildren();
+    this.footer?.remove();
+    this.controls = new Map(); // parameter id -> show(value)
     this.views = {};
     for (const name of ["amp", "pedals", "board"]) {
-      this.views[name] = element(stage, "section", `view ${name}`);
-      this.views[name].help = element(this.views[name], "div", "help");
+      const [picture, height] = layout.pictures[name];
+      const view = element(this.stage, "section", `view ${name}`, { w: layout.width, h: height });
+      view.style.backgroundImage = `url(${picture})`;
+      this.views[name] = view;
     }
     this.buildAmp(this.views.amp);
     this.buildPedals(this.views.pedals);
     this.buildBoard(this.views.board);
-    this.buildSources(stage, hasRiff);
-    this.listenForHelp(stage);
-    this.show("amp");
-    this.loadPreset(this.presets.names().factory[0]);
+    this.buildFooter();
+    this.show(this.shown);
+    this.parameters.forEach((p, i) => this.controls.get(p.id)?.(this.values[i]));
+    this.refresh();
   }
-
-  // ---- building
 
   knob(parent, { id, label, help }, place) {
     const index = this.indexOf.get(id);
@@ -67,47 +105,46 @@ class App {
   }
 
   buildAmp(view) {
+    const at = this.layout;
     const { lead, presetVolume, side } = this.domain.catalogue;
-    [...lead, presetVolume].forEach((k, i) => this.knob(view, k, { x: 130 + 84 * i, y: 322 }));
-    side.forEach((k, i) => this.knob(view, k, { x: 125 + 82 * i, y: 530, light: true }));
-    for (const [text, x, y, size] of [["CABINET", 610, 536, 15.8], ["SET", 166, 657, 12], ["IMPULSE", 787, 538, 15.8], ["EFFECTS", 884, 538, 15.8],
-      ["TUNER", 946, 538, 15.8], ["BOARD", 1008, 538, 15.8], ["ON", 946, 556, 12], ["OFF", 946, 643, 12]]) print(view, text, x, y, size);
+    [...lead, presetVolume].forEach((k, i) => this.knob(view, k, at.lead[i]));
+    side.forEach((k, i) => this.knob(view, k, { ...at.side[i], light: true }));
+    for (const label of at.prints) print(view, ...label);
     this.presetTape = new Tape(view, "Preset", t("Gestione dei preset. L'asterisco indica modifiche non salvate", "Preset management. The asterisk marks unsaved changes"),
-      { x: 962, y: 282, w: 160, h: 44, angle: -2.2, seed: 5, cap: 26, onClick: () => this.openPresets() });
+      { ...at.preset, w: 160, h: 44, angle: -2.2, seed: 5, cap: 26, onClick: () => this.openPresets() });
     this.impulseTape = new Tape(view, "Impulse response", t("Carica una risposta all'impulso (WAV o AIFF)", "Loads an impulse response (WAV or AIFF)"),
-      { x: 787, y: 600, w: 128, h: 42, angle: 1.6, seed: 8, cap: 23, onClick: () => this.chooseImpulse() });
+      { ...at.impulse, w: 128, h: 42, angle: 1.6, seed: 8, cap: 23, onClick: () => this.chooseImpulse() });
     const cabinet = new CabinetSelector(view, t("Appetite, Illusion e Apocalyptic ricreano le casse dei dischi. IR usa il file caricato",
       "Appetite, Illusion and Apocalyptic recreate the album cabinets. IR uses the loaded file"), value => {
       if (value === IMPULSE_CABINET && !this.impulse) this.chooseImpulse(); else this.set("cabinet", value);
-    });
+    }, at.cabinet);
     this.controls.set("cabinet", value => cabinet.show(value));
-    this.inputLamp = new Lamp(view, 161, 538);
-    this.outputLamp = new Lamp(view, 489, 538);
+    this.inputLamp = new Lamp(view, at.inputLamp.x, at.inputLamp.y);
+    this.outputLamp = new Lamp(view, at.outputLamp.x, at.outputLamp.y);
     spot(view, "Set level", t("Regola il livello di ingresso: suonare forte per 5 secondi", "Sets the input level: play hard for 5 seconds"),
-      { x: 166, y: 643, radius: 12, onPress: () => this.measureLevel() });
-    spot(view, "Go to the pedals", t("Apre i pedali", "Opens the pedals"), { x: 884, y: 596, radius: 29, onPress: () => this.show("pedals") });
-    spot(view, "Go to the footswitches", t("Apre i footswitch", "Opens the footswitches"), { x: 1008, y: 596, radius: 29, onPress: () => this.show("board") });
-    this.tuner = new Tuner(view, t);
-    const toggle = element(view, "button", "toggle", { x: 946, y: 600, role: "switch", "aria-checked": false, "aria-label": "Tuner", "data-help": t("Accordatore", "Tuner") });
+      { ...at.set, radius: 15, onPress: () => this.measureLevel() });
+    spot(view, "Go to the pedals", t("Apre i pedali", "Opens the pedals"), { ...at.toPedals, radius: 29, onPress: () => this.show("pedals") });
+    spot(view, "Go to the footswitches", t("Apre i footswitch", "Opens the footswitches"), { ...at.toBoard, radius: 29, onPress: () => this.show("board") });
+    this.tuner = new Tuner(view, t, at.tuner);
+    const toggle = element(view, "button", "toggle", { ...at.tunerSwitch, role: "switch", "aria-checked": false, "aria-label": "Tuner", "data-help": t("Accordatore", "Tuner") });
     toggle.addEventListener("click", () => {
       const on = this.tuner.root.hidden;
       this.tuner.root.hidden = !on;
       this.tuner.clear();
       toggle.setAttribute("aria-checked", on);
-      this.rig.send({ type: "tuner", on });
-      this.rig.send({ type: "mute", on });
+      this.rig.setTuning(on);
     });
   }
 
   buildPedals(view) {
     const { pedals, fx } = this.domain.catalogue;
-    const places = [[[0, 332]], [[-38, 332], [38, 332]], [[-38, 280], [38, 280], [0, 398]]]; // by number of knobs
+    const places = [[[0, 136]], [[-38, 136], [38, 136]], [[-38, 84], [38, 84], [0, 202]]]; // by number of knobs
     let next = 0;
     pedals.forEach((pedal, i) => {
-      const { x } = slotCentre(i);
-      for (const [dx, y] of places[pedal.knobs - 1]) this.knob(view, fx[next++], { x: x + dx, y, light: true, small: true });
-      const lamp = new Lamp(view, x, 536, true);
-      spot(view, pedal.label, localised(pedal.help), { x, y: 592, radius: 36, onPress: () => this.set(pedal.id, this.get(pedal.id) > 0.5 ? 0 : 1) });
+      const { x, y: top } = this.layout.pedals[i];
+      for (const [dx, dy] of places[pedal.knobs - 1]) this.knob(view, fx[next++], { x: x + dx, y: top + dy, light: true, small: true });
+      const lamp = new Lamp(view, x, top + 340, true);
+      spot(view, pedal.label, localised(pedal.help), { x, y: top + 396, radius: 36, onPress: () => this.set(pedal.id, this.get(pedal.id) > 0.5 ? 0 : 1) });
       this.controls.set(pedal.id, value => lamp.light(value > 0.5 ? "red" : null));
     });
     this.buildWayBack(view);
@@ -115,13 +152,13 @@ class App {
 
   buildBoard(view) {
     this.slots = TAPE_ANGLES.map((angle, i) => {
-      const { x, y } = slotCentre(i), name = `Footswitch ${i + 1}`;
+      const { x, y } = this.layout.slots[i], name = `Footswitch ${i + 1}`;
       spot(view, name, t("Richiama il preset assegnato", "Recalls the assigned preset"), {
         x, y, radius: 36, onPress: () => { const preset = this.presets.names().slots[i]; if (preset) this.loadPreset(preset); else this.openSlot(i); }
       });
       return {
         tape: new Tape(view, name, t("Assegna o salva un preset su questo footswitch", "Assigns or saves a preset to this footswitch"),
-          { x, y: y - 104, w: 172, h: 46, angle, seed: i + 3, cap: 27, onClick: () => this.openSlot(i) }),
+          { x, y: y - this.layout.slotTape, w: 172, h: 46, angle, seed: i + 3, cap: 27, onClick: () => this.openSlot(i) }),
         lamp: new Lamp(view, x, y - 56, true)
       };
     });
@@ -129,24 +166,28 @@ class App {
   }
 
   buildWayBack(view) {
-    print(view, "AMP", 936, 134, 17, "var(--ink)");
-    spot(view, "Back to the amp", t("Torna all'ampli", "Back to the amp"), { x: 985, y: 126, radius: 29, onPress: () => this.show("amp") });
+    const { x, y, labelX, labelY } = this.layout.back;
+    print(view, "AMP", labelX, labelY, 17, "var(--ink)");
+    spot(view, "Back to the amp", t("Torna all'ampli", "Back to the amp"), { x, y, radius: 29, onPress: () => this.show("amp") });
   }
 
-  buildSources(stage, hasRiff) {
-    const riff = t("Riff", "Riff"), file = t("File", "File"), guitar = t("Chitarra", "Guitar");
+  // The line that explains things and the tapes that choose the guitar: always in sight.
+  buildFooter() {
+    this.footer = element(document.body, "footer", "");
+    this.help = element(this.footer, "div", "help", { role: "status" });
+    const tapes = element(this.footer, "div", "tapes");
     const sources = [
-      ["riff", riff, t("Suona una chitarra registrata in diretta", "Plays a guitar recorded direct"), () => this.rig.playRiff()],
-      ["file", file, t("Suona una registrazione di chitarra pulita", "Plays a recording of a clean guitar"), () => this.pickFile("audio-file", f => this.play("file", () => this.rig.playFile(f)))],
-      ["guitar", guitar, t("Usa la chitarra collegata al computer. Usare le cuffie", "Uses the guitar connected to the computer. Wear headphones"), () => this.rig.playGuitar()]
-    ].filter(([kind]) => kind !== "riff" || hasRiff);
-    this.sources = sources.map(([kind, words, help, act], i) => {
-      const slot = [0, 2, 3][i], at = slotCentre(slot);
-      const tape = new Tape(stage, words, help, {
-        x: 560 + 210 * (i - (sources.length - 1) / 2), y: 764, w: 190, h: 56, angle: TAPE_ANGLES[slot], seed: 11 + i, cap: 27, loose: true,
-        onClick: () => { if (this.rig.kind === kind) { this.rig.stop(); this.refreshSources(); } else if (kind === "file") act(); else this.play(kind, act); }
+      ["riff", t("Riff", "Riff"), t("Suona una chitarra registrata in diretta", "Plays a guitar recorded direct"), () => this.play("riff", () => this.rig.playRiff())],
+      ["file", t("File", "File"), t("Suona una registrazione di chitarra pulita", "Plays a recording of a clean guitar"), () => this.pickFile("audio-file", file => this.play("file", () => this.rig.playFile(file)))],
+      ["guitar", t("Chitarra", "Guitar"), t("Usa la chitarra collegata al dispositivo. Usare le cuffie", "Uses the guitar connected to the device. Wear headphones"), () => this.play("guitar", () => this.rig.playGuitar())]
+    ].filter(([kind]) => kind !== "riff" || this.hasRiff);
+    this.sources = sources.map(([kind, words, help, start], i) => {
+      const slot = [0, 2, 3][i], from = WIDE.slots[slot];
+      const tape = new Tape(tapes, words, help, {
+        w: 190, h: 56, angle: TAPE_ANGLES[slot], seed: 11 + i, cap: 27, loose: true,
+        onClick: () => { if (this.rig.kind === kind) this.rig.stop(); else start(); }
       });
-      tape.root.style.setProperty("--from", `${-(at.x - 95)}px ${-(at.y - 104 - 28)}px`);
+      tape.root.style.setProperty("--from", `${-(from.x - 95)}px ${-(from.y - WIDE.slotTape - 28)}px`);
       tape.root.style.setProperty("--outline", stripOutline(TAPE_ANGLES[slot]));
       return { kind, words, tape };
     });
@@ -192,8 +233,11 @@ class App {
 
   show(name) {
     for (const [key, view] of Object.entries(this.views)) view.hidden = key !== name;
-    this.view = this.views[name];
-    this.view.help.textContent = "";
+    this.shown = name;
+    this.hint = "";
+    this.drawHelp();
+    this.place();
+    scrollTo(0, 0);
   }
 
   // ---- sources
@@ -287,8 +331,10 @@ class App {
     });
   }
 
+  near(tape) { return { x: parseFloat(tape.root.style.left) - 60, y: parseFloat(tape.root.style.top) + 48 }; }
+
   openPresets() {
-    const near = { x: 900, y: 330 }, now = this.current, { factory, user } = this.presets.names();
+    const near = this.near(this.presetTape), now = this.current, { factory, user } = this.presets.names();
     const pick = (name, i) => ({ text: name, act: () => this.loadPreset(name), marked: name === now, gap: i === 0 });
     const rows = [...factory.map(name => pick(name)), ...user.map(pick), { text: t("+ Salva come nuovo", "+ Save as new"), act: () => this.saveAs(near), gap: true }];
     if (now && !this.presets.isFactory(now)) rows.push(
@@ -303,7 +349,7 @@ class App {
   }
 
   openSlot(i) {
-    const near = slotCentre(i), { factory, user, slots } = this.presets.names();
+    const near = this.layout.slots[i], { factory, user, slots } = this.presets.names();
     const assign = name => { this.presets.assign(i, name); this.refresh(); };
     const rows = [{ text: t("+ Salva come nuovo", "+ Save as new"), act: () => this.saveAs(near, assign) }];
     if (slots[i]) rows.push({ text: t("Rimuovi", "Remove"), act: () => assign("") });
@@ -313,10 +359,10 @@ class App {
 
   // ---- the help line
 
-  listenForHelp(stage) {
+  listenForHelp(page) {
     const update = e => { this.hint = e.target.closest?.("[data-help]")?.dataset.help ?? ""; this.drawHelp(); };
-    stage.addEventListener("pointerover", update);
-    stage.addEventListener("focusin", update);
+    page.addEventListener("pointerover", update);
+    page.addEventListener("focusin", update);
   }
   say(message) {
     this.notice = message;
@@ -324,18 +370,11 @@ class App {
     this.noticeTimer = setTimeout(() => { this.notice = ""; this.drawHelp(); }, 6000);
     this.drawHelp();
   }
-  drawHelp() { this.view.help.textContent = this.notice || this.hint || ""; }
-}
-
-function fit(stage) {
-  const scale = Math.min(innerWidth / 1120, innerHeight / 800, 1.6);
-  stage.style.transform = `scale(${scale}) translate(-50%, -50%)`;
+  drawHelp() { this.help.textContent = this.notice || this.hint || ""; }
 }
 
 const stage = document.getElementById("stage");
 document.documentElement.lang = italian ? "it" : "en";
-fit(stage);
-addEventListener("resize", () => fit(stage));
 const domain = await loadDomain();
 useGlyphs(domain.catalogue.glyphs);
 window.snakebite = new App(domain, stage, await AudioRig.hasRiff());

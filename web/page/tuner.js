@@ -2,23 +2,23 @@
 import { element, print, spot } from "./controls.js";
 
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const MIDDLE = 391, WIDTH = 386;
 
 export class Tuner {
-  constructor(parent, t) {
+  constructor(parent, t, { x, y, w, h, middle, width, referenceX }) {
+    Object.assign(this, { middle, width });
     this.t = t;
     this.a4 = 440;
-    this.root = element(parent, "div", "tuner", { hidden: "" });
+    this.root = element(parent, "div", "tuner", { x, y, w, h, hidden: "" });
     const marks = Array.from({ length: 21 }, (_, i) => {
       const cents = i * 5 - 50, length = cents === 0 ? 38 : cents % 25 === 0 ? 28.5 : 17;
-      return `<rect x="${MIDDLE + WIDTH * cents / 104 - 1}" y="${80 - length}" width="2" height="${length}" opacity="${cents === 0 ? 1 : 0.45}"/>`;
+      return `<rect x="${middle + width * cents / 104 - 1}" y="${80 - length}" width="2" height="${length}" opacity="${cents === 0 ? 1 : 0.45}"/>`;
     }).join("");
-    this.root.innerHTML = `<svg width="790" height="162" fill="#efe8da">${marks}<rect class="needle" y="36" width="6" height="50" rx="3"/></svg><div class="note"></div><div class="octave"></div><div class="say"></div>`;
-    this.reference = print(this.root, "A 440", 708, 54, 20);
-    print(this.root, "−", 661, 54, 22);
-    print(this.root, "+", 755, 54, 22);
-    spot(this.root, "A −", t("Abbassa il La di riferimento", "Lowers the reference pitch"), { x: 661, y: 54, radius: 15, onPress: () => this.shift(-1) });
-    spot(this.root, "A +", t("Alza il La di riferimento", "Raises the reference pitch"), { x: 755, y: 54, radius: 15, onPress: () => this.shift(1) });
+    this.root.innerHTML = `<svg width="${w - 4}" height="${h - 4}" fill="#efe8da">${marks}<rect class="needle" y="36" width="6" height="50" rx="3"/></svg><div class="note"></div><div class="octave"></div><div class="say"></div>`;
+    this.reference = print(this.root, "A 440", referenceX, 54, 20);
+    print(this.root, "−", referenceX - 42, 54, 22);
+    print(this.root, "+", referenceX + 42, 54, 22);
+    spot(this.root, "A −", t("Abbassa il La di riferimento", "Lowers the reference pitch"), { x: referenceX - 42, y: 54, radius: 18, onPress: () => this.shift(-1) });
+    spot(this.root, "A +", t("Alza il La di riferimento", "Raises the reference pitch"), { x: referenceX + 42, y: 54, radius: 18, onPress: () => this.shift(1) });
     this.clear();
   }
 
@@ -58,7 +58,7 @@ export class Tuner {
     for (const name of [".note", ".say"]) find(name).classList.toggle("good", tuned);
     const needle = find(".needle");
     needle.style.display = heard ? "" : "none";
-    needle.setAttribute("x", MIDDLE - 3 + WIDTH * Math.min(50, Math.max(-50, cents)) / 104);
+    needle.setAttribute("x", this.middle - 3 + this.width * Math.min(50, Math.max(-50, cents)) / 104);
     needle.setAttribute("fill", tuned ? "#8fe08a" : "#e8b25a");
   }
 }

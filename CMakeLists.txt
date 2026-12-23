@@ -73,6 +73,7 @@ if(EMSCRIPTEN)
   add_custom_target(page ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/web/page ${SNAKEBITE_PAGE}
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/plugin/images ${SNAKEBITE_PAGE}/images
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/web/images ${SNAKEBITE_PAGE}/images
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/plugin/fonts/BarlowCondensed-SemiBold.ttf
             ${CMAKE_SOURCE_DIR}/plugin/fonts/OFL.txt ${SNAKEBITE_PAGE}
     DEPENDS snakebite)
