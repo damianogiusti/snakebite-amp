@@ -4,6 +4,7 @@
 #include "Editor.h"
 #include "FilePresetStore.h"
 #include "Fingerprint.h"
+#include "RoomComparison.h"
 #include "Wav.h"
 #include <iostream>
 // The preset bank as the plugin window makes it.
@@ -21,6 +22,7 @@ int main(int argc, char** argv) {
     setenv("SNAKEBITE_HOME", home.getFullPathName().toRawUTF8(), 1);
     if (std::getenv("FINGERPRINT") != nullptr) {
         Fingerprint::print([](SnakebiteProcessor& p) { return std::make_unique<FileBank>(p); });
+        std::cout << "room, largest difference " << roomDifference(1) << " " << roomDifference(2) << "\n";
         return 0;
     }
     int bad = 0;
@@ -171,6 +173,7 @@ int main(int argc, char** argv) {
         set("room", 0);
         set("pvol", 5);
     };
+    check(roomDifference(2) == 0 && roomDifference(1) < 1.0e-6f, "the room sounds like the one it was approved with");
     neutral();
     const auto err = p.loadImpulse(impulse);
     check(err.isEmpty(), "impulse loads " + err);
@@ -440,12 +443,12 @@ int main(int argc, char** argv) {
         if (i % 1920 == 0)
             view.update();
     }
-    const double cents = 1200 * std::log2(p.tuner.pitch() / 82.407);
+    const double cents = 1200 * std::log2(p.chain.tuner.pitch() / 82.407);
     check(std::abs(cents + 12) < 1, "tuner reads a flat low E, cents " + juce::String(cents, 2));
     check(loud < 1.0e-6f, "amp muted while tuning");
     shot("-tuner");
     e.reset();
-    check(! p.tunerMutes, "closing the window unmutes the amp");
+    check(! p.chain.muted, "closing the window unmutes the amp");
     home.deleteRecursively();
     return bad != 0;
 }

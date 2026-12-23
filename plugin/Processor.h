@@ -1,10 +1,7 @@
 #pragma once
-#include "Amp.h"
 #include "Catalog.h"
-#include "Effects.h"
-#include "Gate.h"
+#include "SignalChain.h"
 #include "Language.h"
-#include "Tuner.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -34,31 +31,12 @@ public:
     juce::String impulseName() const;
 
     juce::AudioProcessorValueTreeState state;
-    // The tuner hears the dry guitar. While open it can mute the amp.
-    amp::Tuner tuner;
-    std::atomic<bool> tunerMutes{false};
-
-    // Peaks since last read; the input one is the raw guitar, before the Input knob.
-    std::atomic<float> inputPeak{0}, outputPeak{0};
-    static constexpr float kTargetPeak = -10.0f; // dBFS of hard playing the amp is voiced for
+    amp::SignalChain chain;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
-    float value(const char* id) const { return state.getRawParameterValue(id)->load(); }
     void pushParameters();
 
-    amp::Engine engine;
-    amp::Gate gate;
-    amp::Effects effects;
-    juce::Reverb room;
-    std::vector<float> mono, swell;
-    juce::CriticalSection setupLock; // impulse loading against prepare, never the audio thread
-    std::atomic<float>* leadRaw[10] = {};
-    std::atomic<float>*inputRaw = {}, *outputRaw = {}, *gateRaw = {}, *roomRaw = {}, *cabRaw = {}, *cutRaw = {},
-    *volumeRaw = {};
-    std::atomic<float>* fxRaw[11] = {};
-    std::atomic<float>* pedalRaw[5] = {};
-    juce::SmoothedValue<float> volume{1.0f};
-    float lastRoom = -1, muteGain = 1;
+    std::array<std::atomic<float>*, parameterIndex::kCount> raw{}; // in the order of parameters()
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SnakebiteProcessor)
 };

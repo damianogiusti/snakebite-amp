@@ -8,3 +8,4 @@ mockup/
 *.wav
 *.aif
 *.aiff
+build-*/

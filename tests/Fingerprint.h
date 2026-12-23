@@ -75,9 +75,9 @@ private:
             if (block == 500)
                 set("room", 9);
             if (block == 620)
-                processor.tunerMutes = true;
+                processor.chain.muted = true;
             if (block == 700)
-                processor.tunerMutes = false;
+                processor.chain.muted = false;
             const int n = std::min(sizes[block % 4], kLength - at);
             juce::AudioBuffer<float> buffer(channels, n);
             for (int i = 0; i < n; ++i) {
@@ -90,8 +90,8 @@ private:
             processor.processBlock(buffer, midi);
             for (int c = 0; c < channels; ++c)
                 f.add(buffer.getReadPointer(c), static_cast<std::size_t>(n) * sizeof(float));
-            f.add(processor.inputPeak.exchange(0));
-            f.add(processor.outputPeak.exchange(0));
+            f.add(processor.chain.inputPeak.exchange(0));
+            f.add(processor.chain.outputPeak.exchange(0));
             at += n;
         }
         return f.hash;

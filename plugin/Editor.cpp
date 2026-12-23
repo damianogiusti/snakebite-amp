@@ -487,7 +487,7 @@ void Sheet::paint(juce::Graphics& g) {
 TunerView::TunerView(SnakebiteProcessor& p) : amp(p), a4(int(p.state.state.getProperty("tunerA", 440))) {
     mute.setToggleState(true, juce::dontSendNotification);
     mute.onClick = [this] {
-        amp.tunerMutes = mute.getToggleState();
+        amp.chain.muted = mute.getToggleState();
     };
     lower.onClick = [this] {
         shift(-1);
@@ -502,7 +502,7 @@ TunerView::TunerView(SnakebiteProcessor& p) : amp(p), a4(int(p.state.state.getPr
         addAndMakeVisible(b);
 }
 TunerView::~TunerView() {
-    amp.tunerMutes = false;
+    amp.chain.muted = false;
 } // closing the window must never leave the amp silent
 void TunerView::shift(int d) {
     a4 = juce::jlimit(425, 455, a4 + d);
@@ -511,7 +511,7 @@ void TunerView::shift(int d) {
     repaint();
 }
 void TunerView::visibilityChanged() {
-    amp.tunerMutes = isVisible() && mute.getToggleState();
+    amp.chain.muted = isVisible() && mute.getToggleState();
     filled = 0;
     note = -1;
     if (isVisible())
@@ -526,7 +526,7 @@ void TunerView::resized() {
     mute.setBounds(x - 62, 88, 124, 26);
 }
 void TunerView::update() {
-    const double hz = amp.tuner.pitch();
+    const double hz = amp.chain.tuner.pitch();
     if (hz <= 0) {
         if (++silent > 12) {
             note = -1;
@@ -991,7 +991,7 @@ void SnakebiteEditor::finishLevel() {
             8);
         return;
     }
-    const float gain = juce::jlimit(-24.0f, 36.0f, SnakebiteProcessor::kTargetPeak - peak);
+    const float gain = juce::jlimit(-24.0f, 36.0f, amp::SignalChain::kTargetPeak - peak);
     if (auto* a = amp.state.getParameter("input")) {
         a->beginChangeGesture();
         a->setValueNotifyingHost(a->convertTo0to1(gain));
@@ -1006,7 +1006,7 @@ void SnakebiteEditor::finishLevel() {
 }
 
 void SnakebiteEditor::timerCallback() {
-    const float raw = amp.inputPeak.exchange(0);
+    const float raw = amp.chain.inputPeak.exchange(0);
     if (levelTicks > 0) {
         levelPeak = juce::jmax(levelPeak, raw);
         if (--levelTicks == 0)
@@ -1016,7 +1016,7 @@ void SnakebiteEditor::timerCallback() {
         notice.clear();
     inLevel = juce::jmax(raw * juce::Decibels::decibelsToGain(amp.state.getRawParameterValue("input")->load()),
                          inLevel * 0.9f);
-    outLevel = juce::jmax(amp.outputPeak.exchange(0), outLevel * 0.9f);
+    outLevel = juce::jmax(amp.chain.outputPeak.exchange(0), outLevel * 0.9f);
     auto colour = [](float level) {
         return level >= 0.95f ? 2 : level > 0.02f ? 1 : 0;
     }; // amber from about -34 dBFS

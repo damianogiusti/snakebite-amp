@@ -16,9 +16,10 @@ endif()
 add_library(SnakebiteEngine INTERFACE)
 target_include_directories(SnakebiteEngine INTERFACE engine)
 
-# Controls, presets and their rules. Must stay free of JUCE.
-add_library(SnakebiteCore STATIC core/PresetLibrary.cpp)
+# Controls, presets, signal chain. Must stay free of JUCE.
+add_library(SnakebiteCore STATIC core/Parameters.cpp core/PresetLibrary.cpp core/SignalChain.cpp)
 target_include_directories(SnakebiteCore PUBLIC core)
+target_link_libraries(SnakebiteCore PUBLIC SnakebiteEngine)
 target_compile_options(SnakebiteCore PRIVATE -Wall -Wextra)
 
 enable_testing()
@@ -27,6 +28,11 @@ find_package(Threads REQUIRED)
 add_executable(PresetLibraryTest tests/PresetLibraryTest.cpp)
 target_link_libraries(PresetLibraryTest PRIVATE SnakebiteCore)
 add_test(NAME PresetLibrary COMMAND PresetLibraryTest)
+
+add_executable(SignalChainTest tests/SignalChainTest.cpp)
+target_compile_options(SignalChainTest PRIVATE -Wall -Wextra)
+target_link_libraries(SignalChainTest PRIVATE SnakebiteCore Threads::Threads)
+add_test(NAME SignalChain COMMAND SignalChainTest)
 
 add_executable(EngineTest tests/EngineTest.cpp)
 target_compile_options(EngineTest PRIVATE -ffp-contract=fast -Wall -Wextra)
@@ -42,12 +48,12 @@ endforeach()
 
 if(EMSCRIPTEN)
   # Tests and tools run under Node: real files, and one thread ready for the test that needs it.
-  foreach(program PresetLibraryTest EngineTest snakebite-render snakebite-measure snakebite-spectrum snakebite-tuner)
+  foreach(program PresetLibraryTest SignalChainTest EngineTest snakebite-render snakebite-measure snakebite-spectrum snakebite-tuner)
     target_compile_options(${program} PRIVATE -pthread -msimd128)
     target_link_options(${program} PRIVATE -pthread -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB -sPTHREAD_POOL_SIZE=2
                         -sNODERAWFS=1 -sEXIT_RUNTIME=1)
   endforeach()
-  target_compile_options(SnakebiteCore PRIVATE -pthread)
+  target_compile_options(SnakebiteCore PRIVATE -pthread -msimd128)
 endif()
 
 if(NOT SNAKEBITE_PLUGIN)
