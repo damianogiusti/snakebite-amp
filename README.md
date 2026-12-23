@@ -1,15 +1,23 @@
 # Snakebite (working title)
 
-A hard-rock guitar amp: an engine in plain C++17 and a JUCE plugin around it.
+A hard-rock guitar amp: an engine in plain C++ and a JUCE plugin around it.
 
-- `engine/` RC networks, tubes, power amp, cabinet, channels (`Amp.h` is the entry point)
-- `tools/` bench measurements and offline rendering
-- `renders/` listening WAVs, `mockup/` UI design source
+- `engine/` the sound: RC networks, tubes, power amp, cabinets, effects (plain C++, header-only)
+- `core/` signal chain, parameters, factory presets and preset rules (plain C++)
+- `plugin/` JUCE adapters: host, window, preset files, standalone app
+- `tests/`, `tools/` checks, bench measurements and offline rendering
+- `art/` renderer of the window's pictures
 
-Build with `./build.sh`, measure with `./measure.sh di.wav [start seconds]`,
-render with `./build/render di.wav renders`.
+Rules for the code are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Run `./build/check` after every engine change: it covers defects found in review
+## Engine and core
+
+    cmake -S . -B build-core -DSNAKEBITE_PLUGIN=OFF
+    cmake --build build-core -j 8 && ctest --test-dir build-core
+
+No JUCE needed. The same sources build as WebAssembly with Emscripten (`emcmake cmake ...`).
+`build-core/snakebite-render di.wav outdir` renders a recording; `./measure.sh di.wav [start seconds]` measures.
+Run the tests after every engine change: they cover defects found in review
 (motorboating, NaN, stale state, impulse level and hot loading, latency).
 
 Lead: Marshall AFD100 schematic (AFD100-60-02); Heat blends its #34 and AFD paths.
@@ -18,7 +26,7 @@ the engine runs at 16x oversampling. Cream (shown as Angry) is modelled on the S
 Estimated, not from schematics: output transformer,
 supply voltages, speaker load, synthetic cabinet.
 Pedals (`engine/Effects.h`): swell, wah, boost before the amp; chorus, delay after it.
-Not built: talk box, octave fuzz, phaser. Presets and their sources are in `plugin/Processor.h`.
+Not built: talk box, octave fuzz, phaser. Presets and their sources are in `core/Catalog.h`.
 
 Known and left alone: Master 0-3 and Cream 0-3 do little; 
 the phase inverter filter is darker than its parts imply (approved tone);
@@ -26,11 +34,13 @@ the plugin wrapper must set flush-to-zero.
 
 ## Plugin
 
+    git submodule update --init
     cmake -B build-plugin -S . && cmake --build build-plugin -j 6
 
 Builds the standalone app, AU and VST3 (Apple silicon) and installs the last two in
-`~/Library/Audio/Plug-Ins`. JUCE 9.0.7 lives in `external/JUCE` (not in git).
-Target `SnakebiteTest` checks the plugin's sound against an approved render.
+`~/Library/Audio/Plug-Ins` (`-DSNAKEBITE_INSTALL=OFF` leaves them in the build folder).
+JUCE 9.0.7 is a submodule in `external/JUCE`.
+`tests/plugin.sh` checks the plugin's sound against an approved render.
 
 Input level matters: the amp is voiced for guitar peaks around -10 dBFS (`Set level` in the window).
 
@@ -41,7 +51,7 @@ Built-in lead cabinets (`engine/CabModel.h`): Appetite, Illusion, Apocalyptic. T
 file says what is documented for each record and what is our estimate.
 
 User presets and the footswitch board live in `~/Library/Application Support/Snakebite`
-(`plugin/Presets.cpp`); `SNAKEBITE_HOME` points them elsewhere, as the tests do.
+(`plugin/FilePresetStore.cpp`); `SNAKEBITE_HOME` points them elsewhere, as the tests do.
 
 Every text is a `Text{italian, english}`; `plugin/Language.mm` follows the host application's language
 (Italian if it runs in Italian, English otherwise). `SNAKEBITE_LANG=it` forces one.

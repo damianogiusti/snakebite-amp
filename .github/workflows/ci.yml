@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EMSDK_VERSION: 7.0.5
+
+jobs:
+  # No submodules here: engine and core must build without JUCE.
+  core:
+    name: Engine and core, native
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build-core -DSNAKEBITE_PLUGIN=OFF
+      - run: cmake --build build-core -j 4
+      - run: ctest --test-dir build-core -j 4 --output-on-failure
+
+  wasm:
+    name: Engine and core, WebAssembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Configure
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-wasm -DSNAKEBITE_PLUGIN=OFF
+      - run: cmake --build build-wasm -j 4
+      - run: ctest --test-dir build-wasm -j 2 --output-on-failure
+
+  plugin:
+    name: Plugin, macOS
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - run: cmake -S . -B build-plugin -DSNAKEBITE_INSTALL=OFF
+      - run: cmake --build build-plugin -j 4
+      - name: Run the plugin's own code
+        run: FINGERPRINT=1 "$(find build-plugin/SnakebiteTest_artefacts -name SnakebiteTest -type f)" - - - -
+      - name: Validate the Audio Unit
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build-plugin/Snakebite_artefacts/Release/AU/Snakebite.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -strict -v aufx Snk1 Snkb
+      - name: Pack
+        run: |
+          cd build-plugin/Snakebite_artefacts/Release
+          ditto -c -k . "$RUNNER_TEMP/Snakebite-macos-arm64.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Snakebite-macos-arm64
+          path: ${{ runner.temp }}/Snakebite-macos-arm64.zip
+          retention-days: 14
