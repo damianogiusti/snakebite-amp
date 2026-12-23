@@ -66,6 +66,8 @@ Architecture, rules and tests are in [CONTRIBUTING.md](CONTRIBUTING.md). Engine 
     cmake --build build-core -j 8 && ctest --test-dir build-core
 
 `build-core/snakebite-render di.wav folder` renders a recording; `./measure.sh di.wav [start seconds]` measures the engine.
+`build-core/snakebite-cabinets folder` writes the three cabinets as impulse responses (48 kHz, 2048 samples), for use in
+other gear.
 
 ## How the sound is made
 

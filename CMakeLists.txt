@@ -40,7 +40,7 @@ target_link_libraries(EngineTest PRIVATE SnakebiteEngine Threads::Threads)
 add_test(NAME Engine COMMAND EngineTest)
 
 # Bench tools: listening renders and measurements.
-foreach(tool render measure spectrum tuner)
+foreach(tool render measure spectrum tuner cabinets)
   add_executable(snakebite-${tool} tools/${tool}.cpp)
   target_compile_options(snakebite-${tool} PRIVATE -ffp-contract=fast)
   target_link_libraries(snakebite-${tool} PRIVATE SnakebiteEngine Threads::Threads)
@@ -48,7 +48,8 @@ endforeach()
 
 if(EMSCRIPTEN)
   # Tests and tools run under Node: real files, and one thread ready for the test that needs it.
-  foreach(program PresetLibraryTest SignalChainTest EngineTest snakebite-render snakebite-measure snakebite-spectrum snakebite-tuner)
+  foreach(program PresetLibraryTest SignalChainTest EngineTest snakebite-render snakebite-measure snakebite-spectrum snakebite-tuner
+          snakebite-cabinets)
     target_compile_options(${program} PRIVATE -pthread -msimd128)
     target_link_options(${program} PRIVATE -pthread -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB -sPTHREAD_POOL_SIZE=2
                         -sNODERAWFS=1 -sEXIT_RUNTIME=1)
