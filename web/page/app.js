@@ -10,6 +10,7 @@ const italian = navigator.language.toLowerCase().startsWith("it");
 const t = (it, en) => italian ? it : en;
 const localised = text => t(text.it, text.en);
 const TAPE_ANGLES = [2.33, -2.34, 1.98, 1.82, -1.94, 1.86, 1.51, 1.8, -1.6, 1.63];
+const ABOUT = "https://github.com/damianogiusti/snakebite-amp#licence";
 const IMPULSE_CABINET = 2, TARGET_PEAK = -10, LEVEL_SECONDS = 5;
 const MESSAGES = {
   EmptyName: ["Inserire un nome", "Enter a name"],
@@ -110,6 +111,8 @@ class App {
     [...lead, presetVolume].forEach((k, i) => this.knob(view, k, at.lead[i]));
     side.forEach((k, i) => this.knob(view, k, { ...at.side[i], light: true }));
     for (const label of at.prints) print(view, ...label);
+    const about = element(view, "a", "print about", { ...at.about, href: ABOUT, target: "_blank", rel: "noopener" });
+    about.textContent = t("Codice, licenza e marchi", "Source, licence and trademarks");
     this.presetTape = new Tape(view, "Preset", t("Gestione dei preset. L'asterisco indica modifiche non salvate", "Preset management. The asterisk marks unsaved changes"),
       { ...at.preset, w: 160, h: 44, angle: -2.2, seed: 5, cap: 26, onClick: () => this.openPresets() });
     this.impulseTape = new Tape(view, "Impulse response", t("Carica una risposta all'impulso (WAV o AIFF)", "Loads an impulse response (WAV or AIFF)"),

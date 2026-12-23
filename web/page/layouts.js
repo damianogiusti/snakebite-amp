@@ -16,6 +16,7 @@ export const WIDE = {
   tuner: { x: 88, y: 128, w: 794, h: 166, middle: 391, width: 386, referenceX: 708 },
   pedals: Array.from({ length: 5 }, (_, i) => ({ x: 176 + 192 * i, y: 196 })),
   slots: Array.from({ length: 10 }, (_, i) => ({ x: 176 + 192 * (i % 5), y: i < 5 ? 340 : 586 })),
+  about: { x: 560, y: 698 },
   slotTape: 104, back: { x: 985, y: 126, labelX: 936, labelY: 134 }
 };
 
@@ -32,6 +33,7 @@ export const TALL = {
   tuner: { x: 40, y: 116, w: 400, h: 128, middle: 200, width: 190, referenceX: 346 },
   pedals: [[144, 156], [336, 156], [144, 620], [336, 620], [240, 1084]].map(([x, y]) => ({ x, y })),
   slots: Array.from({ length: 10 }, (_, i) => ({ x: 144 + 192 * (i % 2), y: 252 + 140 * Math.floor(i / 2) })),
+  about: { x: 240, y: 1165 },
   slotTape: 84, back: { x: 392, y: 94, labelX: 343, labelY: 102 }
 };
 

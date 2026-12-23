@@ -1,6 +1,7 @@
 # Snakebite
 
-A hard-rock tube guitar amp for the Mac: Audio Unit, VST3 and standalone app. It also runs in the browser.
+A hard-rock tube guitar amp for the Mac: Audio Unit, VST3 and standalone app. It also runs in the browser:
+**[try it here](https://damianogiusti.github.io/snakebite-amp/)**, with a recording of a clean guitar or your own guitar.
 
 ![The amp](docs/amp.jpg)
 
@@ -27,7 +28,7 @@ in the build folder. The app is `build-plugin/Snakebite_artefacts/Release/Standa
 
 ## Run it in the browser
 
-Needs [Emscripten](https://emscripten.org) (CI uses 7.0.5) and any static web server.
+The [public page](https://damianogiusti.github.io/snakebite-amp/) follows `main`. To build it yourself you need [Emscripten](https://emscripten.org) (CI uses 7.0.5) and any static web server.
 
     emcmake cmake -S . -B build-wasm -DSNAKEBITE_PLUGIN=OFF
     cmake --build build-wasm -j 8
