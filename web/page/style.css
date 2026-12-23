@@ -1,0 +1,86 @@
+@font-face { font-family: Lettering; src: url(BarlowCondensed-SemiBold.ttf); }
+:root { --cream: #efe8da; --ink: #17110a; --amber: #e8b25a; --marker: rgba(20, 16, 12, .93); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #17110d; }
+body { font-family: Lettering, sans-serif; color: var(--cream); user-select: none; -webkit-user-select: none; }
+
+/* The pictures are rendered for a 1120 x 724 window; everything is placed in those units and scaled as one. */
+#stage { position: absolute; left: 50%; top: 50%; width: 1120px; height: 800px; transform-origin: 0 0; }
+#stage > *, .view > * { position: absolute; }
+.view { left: 0; top: 0; width: 1120px; height: 724px; background-size: 1120px 724px; border-radius: 3px;
+        box-shadow: 0 18px 60px rgba(0, 0, 0, .55); }
+.view[hidden], [hidden] { display: none !important; }
+.amp { background-image: url(images/amp.jpg); }
+.pedals { background-image: url(images/pedals.jpg); }
+.board { background-image: url(images/board.jpg); }
+
+button { appearance: none; border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: 1.5px solid var(--amber); outline-offset: 1px; }
+
+.print { transform: translate(-50%, -50%); white-space: nowrap; line-height: 1; pointer-events: none; }
+.help { left: 62px; top: 683px; width: 800px; height: 28px; font-size: 16.5px; line-height: 28px; text-align: center;
+        white-space: nowrap; pointer-events: none; }
+.view:not(.amp) .help { top: 701px; width: 996px; height: 21px; line-height: 21px; }
+
+.knob { width: 92px; height: 122px; transform: translate(-50%, 0); text-align: center; color: var(--ink);
+        touch-action: none; cursor: grab; border-radius: 8px; }
+.knob:active { cursor: grabbing; }
+.knob.light { color: var(--cream); }
+.knob .label { position: absolute; inset: 1px -10px auto; font-size: 13.4px; line-height: 15px; text-transform: uppercase; }
+.knob .value { position: absolute; inset: auto 0 1px; font-size: 14px; line-height: 17px; }
+.knob svg, .knob .cap { position: absolute; left: 50%; top: 60px; transform: translate(-50%, -50%); }
+.knob .cap { width: 84px; height: 84px; background: url(images/knob.png); background-size: 840px 924px; }
+.knob.small { transform: translate(-50%, -50%) scale(.9); }
+
+.tape { transform: translate(-50%, -50%); }
+.tape svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tape:hover::before { content: ""; position: absolute; inset: 6px 5px; background: rgba(255, 255, 255, .18);
+                      transform: rotate(var(--angle)); }
+.tape:active::before { background: rgba(255, 255, 255, .1); }
+/* A loose strip, cut out of the board's picture. */
+.tape.loose { width: 190px; height: 56px; }
+.tape.loose::after { content: ""; position: absolute; inset: 0; z-index: -1; background: url(images/board.jpg);
+                     background-size: 1120px 724px; background-position: var(--from); clip-path: var(--outline); }
+.tape.loose::before { display: none; }
+.tape.loose:hover::after { filter: brightness(1.08); }
+.tape.lit::after { filter: brightness(1.12) saturate(1.25); }
+
+.spot { border-radius: 50%; transform: translate(-50%, -50%); }
+.spot:hover { background: radial-gradient(closest-side, rgba(255, 255, 255, .16), transparent); }
+.spot:active { background: rgba(0, 0, 0, .32); }
+.lamp { width: 60px; height: 60px; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; }
+.lamp::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px;
+               transform: translate(-50%, -50%); background: var(--picture) center / 20px 20px; }
+.lamp.small { width: 34px; height: 34px; }
+.lamp.red { opacity: 1; --picture: url(images/lamp-red.png);
+            background: radial-gradient(closest-side, rgba(255, 48, 16, .42), transparent); }
+.lamp.amber { opacity: 1; --picture: url(images/lamp-amber.png);
+              background: radial-gradient(closest-side, rgba(255, 160, 32, .42), transparent); }
+.lamp.big.red { --picture: url(images/lamp-board.png); }
+.toggle { width: 44.4px; height: 71px; transform: translate(-50%, -50%); background: url(images/toggle-off.png) center / 100% 100%; }
+.toggle[aria-checked=true] { background-image: url(images/toggle-on.png); }
+
+.selector { left: 530px; top: 526px; width: 190px; height: 134px; }
+.selector .cap { position: absolute; left: 38px; top: 39px; width: 84px; height: 84px; background: url(images/selector.png);
+                 background-size: 420px 84px; pointer-events: none; }
+.selector svg { position: absolute; inset: 0; pointer-events: none; }
+
+.tuner { left: 88px; top: 128px; width: 794px; height: 166px; border-radius: 4px; border: 2px solid #050404;
+         background: linear-gradient(#1b1917, #080706); box-shadow: 0 1px 0 rgba(255, 255, 255, .1); }
+.tuner > * { position: absolute; }
+.tuner .note { left: 24px; top: 26px; width: 90px; text-align: right; font-size: 74px; line-height: 106px; }
+.tuner .octave { left: 120px; top: 88px; font-size: 24px; }
+.tuner .say { left: 178px; width: 426px; top: 104px; text-align: center; font-size: 20px; }
+.tuner .good { color: #8fe08a; }
+
+.shade { inset: 0; width: 1120px; height: 800px; background: rgba(0, 0, 0, .45); z-index: 5; box-shadow: 0 0 0 4000px rgba(0, 0, 0, .45); }
+.sheet { position: absolute; width: 360px; transform: rotate(-.4deg); background: url(images/paper.jpg) 0 0 / 460px 640px;
+         box-shadow: 4px 12px 26px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(0, 0, 0, .18); padding: 20px 18px 16px; color: #14100c; }
+.sheet .rows { max-height: 520px; overflow-y: auto; scrollbar-width: none; margin-top: 10px; }
+.sheet button { display: block; width: 100%; height: 34px; text-align: left; padding-left: 6px; }
+.sheet button.gap { margin-top: 14px; }
+.sheet button:hover, .sheet button:focus-visible { background: linear-gradient(transparent 12%, rgba(255, 210, 58, .32) 12% 88%, transparent 88%); outline: none; }
+.sheet svg { display: block; overflow: visible; }
+.sheet .typed { height: 62px; border-bottom: 1.2px solid rgba(23, 17, 10, .35); margin: 8px 6px 0; position: relative; }
+.sheet .typed input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: text; }

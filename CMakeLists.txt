@@ -54,6 +54,31 @@ if(EMSCRIPTEN)
                         -sNODERAWFS=1 -sEXIT_RUNTIME=1)
   endforeach()
   target_compile_options(SnakebiteCore PRIVATE -pthread -msimd128)
+
+  # A clean guitar recording for the page's Riff tape. None is in the repository; without it the tape is left out.
+  set(SNAKEBITE_RIFF "" CACHE FILEPATH "WAV recorded direct, copied next to the page")
+
+  # The page: one module without threads, loaded by the page and by its audio worklet.
+  set(SNAKEBITE_PAGE ${CMAKE_BINARY_DIR}/page)
+  add_executable(snakebite web/Bridge.cpp web/BrowserPresetStore.cpp core/Parameters.cpp core/PresetLibrary.cpp
+                           core/SignalChain.cpp)
+  target_include_directories(snakebite PRIVATE core engine)
+  target_compile_options(snakebite PRIVATE -msimd128 -Wall -Wextra)
+  target_link_options(snakebite PRIVATE -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker,worklet -sFILESYSTEM=0
+                      -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB --no-entry
+                      -sEXPORTED_FUNCTIONS=_malloc,_free -sINCOMING_MODULE_JS_API=wasmBinary
+                      -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,HEAPF32,HEAPU8)
+  set_target_properties(snakebite PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${SNAKEBITE_PAGE} SUFFIX .js)
+  add_custom_target(page ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/web/page ${SNAKEBITE_PAGE}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/plugin/images ${SNAKEBITE_PAGE}/images
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/plugin/fonts/BarlowCondensed-SemiBold.ttf
+            ${CMAKE_SOURCE_DIR}/plugin/fonts/OFL.txt ${SNAKEBITE_PAGE}
+    DEPENDS snakebite)
+  if(SNAKEBITE_RIFF)
+    add_custom_command(TARGET page POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy ${SNAKEBITE_RIFF} ${SNAKEBITE_PAGE}/riff.wav)
+  endif()
 endif()
 
 if(NOT SNAKEBITE_PLUGIN)

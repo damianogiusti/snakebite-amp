@@ -3,7 +3,7 @@
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing anything: architecture, SOLID and clean code rules,
 tests. They apply to every change. In short:
 
-1. `engine/` and `core/` never include JUCE, read files or the environment. Put adapters in `plugin/`.
+1. `engine/` and `core/` never include JUCE, read files or the environment. Put adapters in `plugin/` or `web/`.
 2. New behaviour goes in the domain with a test there; the plugin only connects it.
 3. Nothing that runs on the audio thread may allocate, lock, log or touch files.
 4. Do not change the sound, parameter ids, their order or their ranges unless asked. Prove a refactor with the

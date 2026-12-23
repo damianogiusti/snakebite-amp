@@ -9,18 +9,19 @@ Dependencies point inwards. The domain knows nothing about JUCE, files, windows 
 | `engine/` | The sound: circuits, tubes, power amp, cabinets, effects, room, tuner | the C++ standard library |
 | `core/` | Signal chain, parameter list, factory presets, preset rules | `engine/` |
 | `plugin/` | JUCE adapters: host, window, files, language, standalone app | `core/`, `engine/`, JUCE |
+| `web/` | Browser adapters: bridge, audio worklet, page, local storage | `core/`, `engine/`, the browser |
 | `tests/` | `PresetLibraryTest`, `SignalChainTest` and `EngineTest` need no JUCE; `PluginTest` drives the real plugin | everything |
 | `tools/`, `art/` | Bench measurements; renderer of the window's pictures | `engine/` |
 
 CI builds `engine/` and `core/` without JUCE, natively and as WebAssembly. An `#include <juce_...>` there breaks it.
 
-A new front end (a web page, for example) brings samples and parameter values to `amp::SignalChain`,
+The plugin and the page are two front ends of the same domain. Any other brings samples and parameter values to `amp::SignalChain`,
 builds its controls from `parameters()`, and stores presets through its own `PresetStore`.
 
 ## SOLID, in this code
 
 - **Single responsibility.** One reason to change per class. `PresetLibrary` holds the rules,
-  `FilePresetStore` the file format, `PresetBank` the link to the plugin's parameters.
+  `FilePresetStore` and `BrowserPresetStore` the storage, `PresetBank` the link to the plugin's parameters.
 - **Open/closed.** Add a preset, knob or pedal text to the tables in `core/Catalog.h`, and storage as a new
   `PresetStore`, without touching the code that uses them.
 - **Liskov substitution.** Every `PresetStore` keeps the promises written in `PresetStore.h`:
