@@ -2,15 +2,21 @@
 // Drives the real plugin without a host. Presets go to a scratch folder.
 #include "BinaryData.h"
 #include "Editor.h"
+#include "FilePresetStore.h"
 #include "Wav.h"
 #include <iostream>
+// The preset bank as the plugin window makes it.
+struct FileBank : PresetBank {
+    explicit FileBank(SnakebiteProcessor& p) : PresetBank(p, std::make_unique<FilePresetStore>(FilePresetStore::defaultFolder())) {}
+};
+
 int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     if (argc < 5) return 2;
     const auto home = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("snakebite-test"); home.deleteRecursively(); setenv("SNAKEBITE_HOME", home.getFullPathName().toRawUTF8(), 1);
     int bad = 0; auto check = [&](bool ok, const juce::String& what) { std::cout << (ok ? "ok    " : "FAIL  ") << what << std::endl; bad += !ok; };
     const juce::File impulse(argv[2]); juce::MidiBuffer midi;
-    SnakebiteProcessor p; PresetBank bank(p); p.setPlayConfigDetails(1, 2, 48000, 128); p.prepareToPlay(48000, 128);
+    SnakebiteProcessor p; FileBank bank(p); p.setPlayConfigDetails(1, 2, 48000, 128); p.prepareToPlay(48000, 128);
     const auto raw = [&](const juce::String& id) { return p.state.getRawParameterValue(id)->load(); };
     const auto set = [&](const juce::String& id, float v) { auto* a = p.state.getParameter(id); a->setValueNotifyingHost(a->convertTo0to1(v)); };
     check(bank.current() == "Appetite" && ! bank.modified(), "a new instance opens on Appetite, unmodified");
@@ -18,13 +24,13 @@ int main(int argc, char** argv) {
           for (auto& d : kPedals) quiet = quiet && (raw(d.id) < 0.5f || (juce::String(f.tape) == "Estranged" && juce::String(d.id) == "swell")); }
       check(right, "factory presets load with their cabinet"); check(quiet, "factory presets leave the pedals off"); }
     if (const char* dir = std::getenv("RENDERS")) for (auto& f : kPresets) { // every preset, left channel, levels matched
-        SnakebiteProcessor r; PresetBank b(r); r.setPlayConfigDetails(1, 2, 48000, 256); b.load(f.name); r.prepareToPlay(48000, 256); Wav in = readWav(argv[1]); double e2 = 0, top = 0;
+        SnakebiteProcessor r; FileBank b(r); r.setPlayConfigDetails(1, 2, 48000, 256); b.load(f.name); r.prepareToPlay(48000, 256); Wav in = readWav(argv[1]); double e2 = 0, top = 0;
         for (size_t k = 0; k + 256 <= in.samples.size(); k += 256) { juce::AudioBuffer<float> x(2, 256); x.clear(); x.copyFrom(0, 0, &in.samples[k], 256); r.processBlock(x, midi); std::copy_n(x.getReadPointer(0), 256, &in.samples[k]); }
         for (float v : in.samples) { e2 += double(v) * v; top = std::max(top, double(std::abs(v))); } const double g = std::min(0.126 / std::sqrt(e2 / double(in.samples.size())), 0.89 / top); for (float& v : in.samples) v = float(v * g);
         writeWav(std::string(dir) + "/" + f.tape + ".wav", in); }
     // loudness as heard (ITU-R BS.1770, gated), every preset through the whole plugin
     const auto loudness = [&](const Preset& f, const char* di, bool levelled) {
-        SnakebiteProcessor r; PresetBank b(r); r.setPlayConfigDetails(1, 2, 48000, 256); b.load(f.name); for (const char* id : {"swell"}) r.state.getParameter(id)->setValueNotifyingHost(0);
+        SnakebiteProcessor r; FileBank b(r); r.setPlayConfigDetails(1, 2, 48000, 256); b.load(f.name); for (const char* id : {"swell"}) r.state.getParameter(id)->setValueNotifyingHost(0);
         if (! levelled) r.state.getParameter("pvol")->setValueNotifyingHost(0.5f);
         r.prepareToPlay(48000, 256); const Wav in = readWav(di); const size_t from = 48000 * 4, len = 48000 * 12; std::vector<double> blocks; double acc = 0, top = 0; size_t count = 0;
         amp::Biquad shelf, high; shelf.b0 = 1.53512485958697; shelf.b1 = -2.69169618940638; shelf.b2 = 1.19839281085285; shelf.a1 = -1.69065929318241; shelf.a2 = 0.73248077421585;
@@ -54,8 +60,8 @@ int main(int argc, char** argv) {
     check(std::abs(raw("gain") - 8.3f) < 0.02f && raw("delay") > 0.5f && juce::roundToInt(raw("cabinet")) == 2 && p.impulseName() == impulse.getFileNameWithoutExtension(), "recalls knobs, pedals, cabinet and impulse");
     check(std::abs(raw("input") - 1) < 0.1f && std::abs(raw("output") - 2) < 0.1f, "leaves Input and Output alone");
     check(bank.save("appetite").isNotEmpty() && bank.save("  ").isNotEmpty() && bank.remove("UYI").isNotEmpty(), "factory presets are protected");
-    bank.setSlot(6, "Blues"); check(bank.rename("Blues", juce::String::fromUTF8("Perché / no")).isEmpty() && bank.slot(6) == juce::String::fromUTF8("Perché / no") && PresetBank(p).slot(6) == bank.slot(6) && bank.current() == bank.slot(6), "renames, and the footswitch follows, on disk too");
-    { juce::MemoryBlock m; p.getStateInformation(m); SnakebiteProcessor q; q.setStateInformation(m.getData(), int(m.getSize())); PresetBank b(q);
+    bank.setSlot(6, "Blues"); check(bank.rename("Blues", juce::String::fromUTF8("Perché / no")).isEmpty() && bank.slot(6) == juce::String::fromUTF8("Perché / no") && FileBank(p).slot(6) == bank.slot(6) && bank.current() == bank.slot(6), "renames, and the footswitch follows, on disk too");
+    { juce::MemoryBlock m; p.getStateInformation(m); SnakebiteProcessor q; q.setStateInformation(m.getData(), int(m.getSize())); FileBank b(q);
       check(std::abs(q.state.getRawParameterValue("gain")->load() - 8.3f) < 0.02f && q.impulseName() == p.impulseName() && b.current() == bank.current() && ! b.modified(), "session restores knobs, impulse and preset name"); }
     { juce::XmlElement old("Snakebite"); for (auto [id, v] : {std::pair{"channel", 0.0}, {"cVolume", 9.0}, {"gain", 6.0}}) { auto* e = old.createNewChildElement("PARAM"); e->setAttribute("id", id); e->setAttribute("value", v); }
       juce::MemoryBlock m; juce::AudioProcessor::copyXmlToBinary(old, m); SnakebiteProcessor q; q.setStateInformation(m.getData(), int(m.getSize())); check(std::abs(q.state.getRawParameterValue("gain")->load() - 6) < 0.02f, "sessions from before the clean channel went still open"); }
@@ -88,7 +94,7 @@ int main(int argc, char** argv) {
       const juce::MouseEvent press(juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0, &b, &b, now, at, now, 1, false);
       static_cast<juce::Component&>(b).mouseDown(press); check(bank.current() == "UYI", "a footswitch acts on the press, not the release"); static_cast<juce::Component&>(b).mouseUp(press); check(bank.current() == "UYI", "and does nothing more on release"); }
     e->switches[8]->onClick(); check(e->sheet.isVisible(), "an empty footswitch asks what to put there"); e->sheet.rows[0].act(); for (char c : {'L', 'e', 'a', 'd', '2'}) e->sheet.keyPressed(juce::KeyPress(c, {}, juce::juce_wchar(c)));
-    shot("-name"); e->sheet.keyPressed(juce::KeyPress(juce::KeyPress::returnKey)); { PresetBank fresh(p); check(fresh.slot(8) == "LEAD2" && fresh.userNames().contains("LEAD2") && ! e->sheet.isVisible(), "typing a name saves to that footswitch"); }
+    shot("-name"); e->sheet.keyPressed(juce::KeyPress(juce::KeyPress::returnKey)); { FileBank fresh(p); check(fresh.slot(8) == "LEAD2" && fresh.userNames().contains("LEAD2") && ! e->sheet.isVisible(), "typing a name saves to that footswitch"); }
     e->show(SnakebiteEditor::View::Amp); neutral();
     // tuner: a slightly flat low E, heard while the amp is muted
     auto& view = e->showTuner(); p.setPlayConfigDetails(1, 2, 48000, 128); p.prepareToPlay(48000, 128);

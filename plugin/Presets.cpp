@@ -1,104 +1,109 @@
 #include "Presets.h"
 
-PresetBank::PresetBank(SnakebiteProcessor& p) : amp(p) {
-    if (auto xml = juce::parseXML(folder().getChildFile("Board.xml")); xml != nullptr && xml->hasTagName("board"))
-        for (int i = 0; i < kSlots; ++i) board.add(xml->getStringAttribute("s" + juce::String(i)));
-    else {
-        board = factoryNames();
-        while (board.size() < kSlots) board.add({});
-    }
+namespace {
+constexpr int kImpulseCabinet = 2; // index in the Cabinet parameter
+
+juce::String fromUtf8(const std::string& text) { return juce::String::fromUTF8(text.c_str()); }
+
+juce::StringArray toStringArray(const std::vector<std::string>& names) {
+    juce::StringArray all;
+    for (const auto& name : names) all.add(fromUtf8(name));
+    return all;
 }
 
-juce::File PresetBank::folder() {
-    const auto test = juce::SystemStats::getEnvironmentVariable("SNAKEBITE_HOME", {});
-    return test.isNotEmpty() ? juce::File(test)
-                             : juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Application Support/Snakebite");
-}
-juce::File PresetBank::fileFor(const juce::String& name) const { return folder().getChildFile("Presets").getChildFile(juce::File::createLegalFileName(name.trim().toUpperCase()) + ".xml"); }
-
-juce::StringArray PresetBank::factoryNames() const { juce::StringArray n; for (auto& p : kPresets) n.add(p.name); return n; }
-juce::StringArray PresetBank::userNames() const {
-    juce::StringArray n;
-    for (auto& f : folder().getChildFile("Presets").findChildFiles(juce::File::findFiles, false, "*.xml"))
-        if (auto xml = juce::parseXML(f); xml != nullptr && xml->hasTagName("preset")) n.add(xml->getStringAttribute("name"));
-    n.sortNatural(); return n;
-}
-bool PresetBank::isFactory(const juce::String& name) { for (auto& p : kPresets) if (name.equalsIgnoreCase(p.name) || name.equalsIgnoreCase(p.tape)) return true; return false; }
-bool PresetBank::exists(const juce::String& name) const { return isFactory(name) || (name.isNotEmpty() && fileFor(name).existsAsFile()); }
-juce::String PresetBank::shortName(const juce::String& name) { for (auto& p : kPresets) if (name == p.name) return p.tape; return name; }
-
-PresetBank::Values PresetBank::values(const juce::String& name, juce::String* impulse) const {
-    Values v;
-    for (auto& p : kPresets) if (name == p.name) {
-        for (size_t i = 0; i < std::size(kLeadKnobs); ++i) v[kLeadKnobs[i].id] = p.values[i];
-        for (size_t i = 0; i < std::size(kPedals); ++i) v[kPedals[i].id] = p.fx.on[i] ? 1.0f : 0.0f;
-        for (size_t i = 0; i < std::size(kFxKnobs); ++i) v[kFxKnobs[i].id] = p.fx.knobs[i];
-        v["cabinet"] = float(p.cabinet); v[kPresetVolume.id] = p.volume;
-        if (p.fx.room >= 0) v["room"] = p.fx.room;
-        return v;
+juce::String message(PresetError error) {
+    switch (error) {
+        case PresetError::None: return {};
+        case PresetError::EmptyName: return Text{"Inserire un nome", "Enter a name"};
+        case PresetError::NameTaken: return Text{"Nome già in uso", "Name already in use"};
+        case PresetError::FactoryReadOnly: return Text{"I preset di fabbrica non sono modificabili", "Factory presets can't be modified"};
+        case PresetError::NotFound: return Text{"Preset non trovato", "Preset not found"};
+        case PresetError::CannotWrite: return Text{"Impossibile salvare il preset", "Could not save the preset"};
+        case PresetError::CannotErase: return Text{"Impossibile eliminare il preset", "Could not delete the preset"};
     }
-    if (auto xml = juce::parseXML(fileFor(name)); xml != nullptr && xml->hasTagName("preset")) {
-        v[kPresetVolume.id] = kPresetVolume.initial; // presets saved before this knob existed
-        for (auto* e : xml->getChildWithTagNameIterator("v")) if (stores(e->getStringAttribute("id"))) v[e->getStringAttribute("id")] = float(e->getDoubleAttribute("value"));
-        if (impulse != nullptr) *impulse = xml->getStringAttribute("impulse");
-    }
-    return v;
+    return {};
 }
+} // namespace
+
+PresetBank::PresetBank(SnakebiteProcessor& processor, std::unique_ptr<PresetStore> store) : amp(processor), library(std::move(store)) {}
+
+juce::StringArray PresetBank::factoryNames() const { return toStringArray(PresetLibrary::factoryNames()); }
+juce::StringArray PresetBank::userNames() const { return toStringArray(library.userNames()); }
+bool PresetBank::isFactory(const juce::String& name) { return PresetLibrary::isFactory(name.toStdString()); }
+bool PresetBank::exists(const juce::String& name) const { return library.exists(name.toStdString()); }
+juce::String PresetBank::shortName(const juce::String& name) { return fromUtf8(PresetLibrary::tapeName(name.toStdString())); }
 
 juce::String PresetBank::load(const juce::String& name) {
-    juce::String impulse, error; const auto v = values(name, &impulse);
-    if (v.empty()) return Text{"Preset non trovato", "Preset not found"};
-    if (impulse.isNotEmpty() && impulse != amp.state.state.getProperty("impulse").toString()) error = amp.loadImpulse(juce::File(impulse));
-    for (auto& [id, value] : v) if (auto* a = amp.state.getParameter(id)) {
-        const float n = a->convertTo0to1(value);
-        if (! juce::approximatelyEqual(n, a->getValue())) { a->beginChangeGesture(); a->setValueNotifyingHost(n); a->endChangeGesture(); }
-    }
-    setCurrent(name); return error;
+    const auto preset = library.find(name.toStdString());
+    if (! preset) return message(PresetError::NotFound);
+    juce::String error;
+    const auto impulse = fromUtf8(preset->impulse);
+    if (impulse.isNotEmpty() && impulse != currentImpulse()) error = amp.loadImpulse(juce::File(impulse));
+    apply(*preset);
+    setCurrent(name);
+    return error;
 }
 
 juce::String PresetBank::save(const juce::String& wanted) {
     const auto name = wanted.trim();
-    if (name.isEmpty()) return Text{"Inserire un nome", "Enter a name"};
-    if (isFactory(name)) return Text{"Nome già in uso", "Name already in use"};
-    juce::XmlElement xml("preset"); xml.setAttribute("name", name); xml.setAttribute("version", 1);
-    if (juce::roundToInt(amp.state.getRawParameterValue("cabinet")->load()) == 2) xml.setAttribute("impulse", amp.state.state.getProperty("impulse").toString());
-    for (auto* p : amp.getParameters()) if (auto* r = dynamic_cast<juce::RangedAudioParameter*>(p); r != nullptr && stores(r->getParameterID())) {
-        auto* e = xml.createNewChildElement("v"); e->setAttribute("id", r->getParameterID()); e->setAttribute("value", double(r->convertFrom0to1(r->getValue()))); }
-    const auto file = fileFor(name);
-    if (file.getParentDirectory().createDirectory().failed() || ! xml.writeTo(file)) return Text{"Impossibile salvare il preset", "Could not save the preset"};
-    setCurrent(name); return {};
+    const auto error = library.save(capture(name));
+    if (error == PresetError::None) setCurrent(name);
+    return message(error);
 }
 
 juce::String PresetBank::rename(const juce::String& from, const juce::String& wanted) {
-    const auto to = wanted.trim(); const auto source = fileFor(from), target = fileFor(to);
-    if (to.isEmpty()) return Text{"Inserire un nome", "Enter a name"};
-    if (isFactory(from)) return Text{"I preset di fabbrica non sono modificabili", "Factory presets can't be modified"};
-    if (isFactory(to) || (target != source && target.existsAsFile())) return Text{"Nome già in uso", "Name already in use"};
-    auto xml = juce::parseXML(source); if (xml == nullptr) return Text{"Preset non trovato", "Preset not found"};
-    xml->setAttribute("name", to);
-    if (! xml->writeTo(target)) return Text{"Impossibile salvare il preset", "Could not save the preset"};
-    if (target != source) source.deleteFile();
-    for (auto& s : board) if (s == from) s = to;
-    writeBoard(); if (current() == from) setCurrent(to); return {};
+    const auto to = wanted.trim();
+    const auto error = library.rename(from.toStdString(), to.toStdString());
+    if (error == PresetError::None && current() == from) setCurrent(to);
+    return message(error);
 }
 
 juce::String PresetBank::remove(const juce::String& name) {
-    if (isFactory(name)) return Text{"I preset di fabbrica non sono modificabili", "Factory presets can't be modified"};
-    if (const auto f = fileFor(name); f.existsAsFile() && ! f.moveToTrash() && ! f.deleteFile()) return Text{"Impossibile eliminare il preset", "Could not delete the preset"};
-    for (auto& s : board) if (s == name) s = {};
-    writeBoard(); if (current() == name) setCurrent({}); return {};
+    const auto error = library.remove(name.toStdString());
+    if (error == PresetError::None && current() == name) setCurrent({});
+    return message(error);
 }
 
-juce::String PresetBank::slot(int i) const { return board[i]; }
-void PresetBank::setSlot(int i, const juce::String& name) { board.set(i, name); writeBoard(); }
-void PresetBank::writeBoard() const {
-    juce::XmlElement xml("board"); for (int i = 0; i < kSlots; ++i) xml.setAttribute("s" + juce::String(i), board[i]);
-    folder().createDirectory(); xml.writeTo(folder().getChildFile("Board.xml"));
-}
+juce::String PresetBank::slot(int index) const { return fromUtf8(library.slot(index)); }
+void PresetBank::setSlot(int index, const juce::String& name) { library.assignSlot(index, name.toStdString()); }
 
 bool PresetBank::modified() {
-    const auto name = current(); if (name.isEmpty()) return false;
-    if (reference.empty() || referenceName != name) { referenceImpulse = {}; reference = values(name, &referenceImpulse); referenceName = name; }
-    for (auto& [id, value] : reference) if (auto* a = amp.state.getParameter(id)) if (std::abs(a->getValue() - a->convertTo0to1(value)) > 0.002f) return true;
-    return referenceImpulse.isNotEmpty() && referenceImpulse != amp.state.state.getProperty("impulse").toString();
+    const auto name = current();
+    if (name.isEmpty()) return false;
+    if (! reference || referenceName != name) {
+        reference = library.find(name.toStdString());
+        referenceName = name;
+    }
+    if (! reference) return false;
+    for (const auto& [id, value] : reference->values)
+        if (const auto* parameter = amp.state.getParameter(fromUtf8(id)))
+            if (std::abs(parameter->getValue() - parameter->convertTo0to1(value)) > 0.002f) return true;
+    return ! reference->impulse.empty() && fromUtf8(reference->impulse) != currentImpulse();
+}
+
+PresetData PresetBank::capture(const juce::String& name) const {
+    PresetData preset{name.toStdString(), {}, {}};
+    if (juce::roundToInt(amp.state.getRawParameterValue("cabinet")->load()) == kImpulseCabinet) preset.impulse = currentImpulse().toStdString();
+    for (const auto* p : amp.getParameters())
+        if (const auto* ranged = dynamic_cast<const juce::RangedAudioParameter*>(p))
+            if (const auto id = ranged->getParameterID().toStdString(); PresetLibrary::stores(id))
+                preset.values[id] = ranged->convertFrom0to1(ranged->getValue());
+    return preset;
+}
+
+void PresetBank::apply(const PresetData& preset) {
+    for (const auto& [id, value] : preset.values) {
+        auto* parameter = amp.state.getParameter(fromUtf8(id));
+        if (parameter == nullptr) continue;
+        const float wanted = parameter->convertTo0to1(value);
+        if (juce::approximatelyEqual(wanted, parameter->getValue())) continue;
+        parameter->beginChangeGesture();
+        parameter->setValueNotifyingHost(wanted);
+        parameter->endChangeGesture();
+    }
+}
+
+void PresetBank::setCurrent(const juce::String& name) {
+    amp.state.state.setProperty("preset", name, nullptr);
+    reference.reset();
 }

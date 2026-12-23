@@ -1,5 +1,6 @@
 #include "Editor.h"
 #include "BinaryData.h"
+#include "FilePresetStore.h"
 #include "Marker.h"
 
 namespace {
@@ -17,6 +18,7 @@ juce::Image picture(const char* data, int size) { return juce::ImageCache::getFr
 void draw(juce::Graphics& g, const juce::Image& i, juce::Rectangle<float> to) { g.setOpacity(1.0f); g.setImageResamplingQuality(juce::Graphics::highResamplingQuality); g.drawImage(i, to); }
 // Text for the help line, looked up from whatever the mouse is on.
 void describe(juce::Component& c, const juce::String& s) { c.getProperties().set("help", s); c.setHelpText(s); }
+void describe(juce::Component& c, const BilingualText& help) { describe(c, juce::String(Text(help))); }
 // Barlow Condensed, embedded (plugin/fonts, SIL Open Font License).
 juce::Font lettering(float size) {
     static const auto semi = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize);
@@ -53,7 +55,7 @@ void AmpLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, fl
 
 KnobView::KnobView(SnakebiteProcessor& p, const Knob& knob, juce::Colour ink, float scale) {
     const juce::String id = knob.id, label = knob.label;
-    describe(*this, knob.help); slider.setHelpText(juce::String(knob.help)); slider.getProperties().set("scale", scale);
+    describe(*this, knob.help); slider.setHelpText(juce::String(Text(knob.help))); slider.getProperties().set("scale", scale);
     title.setText(label.toUpperCase(), juce::dontSendNotification); title.setJustificationType(juce::Justification::centred);
     title.setFont(lettering(15.8f)); title.setBorderSize({}); title.setColour(juce::Label::textColourId, ink); addAndMakeVisible(title);
     slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
@@ -241,7 +243,7 @@ void TunerView::paint(juce::Graphics& g) {
 
 // ---- the window
 
-SnakebiteEditor::SnakebiteEditor(SnakebiteProcessor& p) : AudioProcessorEditor(p), bank(p), presetTape("Preset", -2.2f, 5, 26), impulseTape("Impulse response", 1.6f, 8, 23), cabinet(p), amp(p), tuner(p) {
+SnakebiteEditor::SnakebiteEditor(SnakebiteProcessor& p) : AudioProcessorEditor(p), bank(p, std::make_unique<FilePresetStore>(FilePresetStore::defaultFolder())), presetTape("Preset", -2.2f, 5, 26), impulseTape("Impulse response", 1.6f, 8, 23), cabinet(p), amp(p), tuner(p) {
     setLookAndFeel(&look); setWantsKeyboardFocus(true); setOpaque(true);
     for (auto& k : kLeadKnobs) addChildComponent(lead.add(new KnobView(p, k, kInk)));
     addChildComponent(lead.add(new KnobView(p, kPresetVolume, kInk)));

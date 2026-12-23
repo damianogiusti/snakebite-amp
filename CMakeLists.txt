@@ -8,6 +8,16 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# Controls, presets and their rules. Must stay free of JUCE.
+add_library(SnakebiteCore STATIC core/PresetLibrary.cpp)
+target_include_directories(SnakebiteCore PUBLIC core)
+target_compile_options(SnakebiteCore PRIVATE -Wall -Wextra)
+
+enable_testing()
+add_executable(PresetLibraryTest tests/PresetLibraryTest.cpp)
+target_link_libraries(PresetLibraryTest PRIVATE SnakebiteCore)
+add_test(NAME PresetLibrary COMMAND PresetLibraryTest)
+
 add_subdirectory(external/JUCE EXCLUDE_FROM_ALL)
 
 juce_add_plugin(Snakebite
@@ -31,18 +41,18 @@ juce_add_binary_data(SnakebiteImages SOURCES
   plugin/images/lamp-amber.png plugin/images/lamp-red.png plugin/images/lamp-board.png
   plugin/fonts/BarlowCondensed-SemiBold.ttf)
 
-target_sources(Snakebite PRIVATE plugin/Processor.cpp plugin/Presets.cpp plugin/Language.mm plugin/Editor.cpp)
+target_sources(Snakebite PRIVATE plugin/Processor.cpp plugin/Presets.cpp plugin/FilePresetStore.cpp plugin/Language.mm plugin/Editor.cpp)
 target_sources(Snakebite_Standalone PRIVATE plugin/Standalone.cpp)
 target_include_directories(Snakebite PRIVATE engine plugin)
 target_compile_definitions(Snakebite PUBLIC
   JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 target_link_libraries(Snakebite
-  PRIVATE SnakebiteImages
+  PRIVATE SnakebiteImages SnakebiteCore
   PUBLIC juce::juce_audio_utils juce::juce_audio_formats
          juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 # Drives the real plugin code without a host: sound, state and a picture of the window.
 juce_add_console_app(SnakebiteTest PRODUCT_NAME "SnakebiteTest")
-target_sources(SnakebiteTest PRIVATE plugin/Test.cpp plugin/Processor.cpp plugin/Presets.cpp plugin/Language.mm plugin/Editor.cpp)
+target_sources(SnakebiteTest PRIVATE tests/PluginTest.cpp plugin/Processor.cpp plugin/Presets.cpp plugin/FilePresetStore.cpp plugin/Language.mm plugin/Editor.cpp)
 target_include_directories(SnakebiteTest PRIVATE engine plugin tools)
-target_link_libraries(SnakebiteTest PRIVATE SnakebiteImages juce::juce_audio_utils juce::juce_audio_formats)
+target_link_libraries(SnakebiteTest PRIVATE SnakebiteImages SnakebiteCore juce::juce_audio_utils juce::juce_audio_formats)
