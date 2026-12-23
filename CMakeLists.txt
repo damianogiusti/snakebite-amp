@@ -56,9 +56,6 @@ if(EMSCRIPTEN)
   endforeach()
   target_compile_options(SnakebiteCore PRIVATE -pthread -msimd128)
 
-  # A clean guitar recording for the page's Riff tape. None is in the repository; without it the tape is left out.
-  set(SNAKEBITE_RIFF "" CACHE FILEPATH "WAV recorded direct, copied next to the page")
-
   # The page: one module without threads, loaded by the page and by its audio worklet.
   set(SNAKEBITE_PAGE ${CMAKE_BINARY_DIR}/page)
   add_executable(snakebite web/Bridge.cpp web/BrowserPresetStore.cpp core/Parameters.cpp core/PresetLibrary.cpp
@@ -77,10 +74,6 @@ if(EMSCRIPTEN)
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/plugin/fonts/BarlowCondensed-SemiBold.ttf
             ${CMAKE_SOURCE_DIR}/plugin/fonts/OFL.txt ${SNAKEBITE_PAGE}
     DEPENDS snakebite)
-  if(SNAKEBITE_RIFF)
-    add_custom_command(TARGET page POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy ${SNAKEBITE_RIFF} ${SNAKEBITE_PAGE}/riff.wav)
-  endif()
 endif()
 
 if(NOT SNAKEBITE_PLUGIN)

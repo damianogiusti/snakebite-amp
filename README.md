@@ -1,7 +1,7 @@
 # Snakebite
 
 A hard-rock tube guitar amp for the Mac: Audio Unit, VST3 and standalone app. It also runs in the browser:
-**[try it here](https://www.damianogiusti.com/snakebite-amp/)**, with a recording of a clean guitar or your own guitar.
+**[try it here](https://www.damianogiusti.com/snakebite-amp/)**, with ready-made riffs, a recording or your own guitar.
 
 ![The amp](docs/amp.jpg)
 
@@ -35,8 +35,9 @@ The [public page](https://www.damianogiusti.com/snakebite-amp/) follows `main`. 
     cmake --build build-wasm -j 8
     python3 -m http.server 8765 --bind 127.0.0.1 --directory build-wasm/page
 
-Then open <http://localhost:8765>. Play a recording of a clean guitar, or your own guitar with headphones on.
-`-DSNAKEBITE_RIFF=/path/to/di.wav` adds a tape that plays that recording; none is included.
+Then open <http://localhost:8765>. Pick a riff, play a recording of a clean guitar, or plug in with headphones on.
+The *Riff* tape lists the guitar recordings of [TONE3000's open library](https://github.com/tone-3000/neural-amp-modeler-wasm/tree/main/library/inputs)
+(MIT licence) and plays them from there, so it needs a connection.
 On a phone the amp gets an upright layout of its own. To open the page from another device it has to be served over
 HTTPS, or browsers leave out the audio engine and the guitar input. Tried by hand in Chrome on a Mac only.
 Presets stay in the browser; an impulse response has to be loaded again at each visit.
@@ -99,6 +100,7 @@ Not covered by this licence:
 - **JUCE 9**, which the plugin is built on. You may build the plugin for yourself under JUCE's own AGPL v3; to distribute
   it you need a [JUCE licence](https://juce.com/get-juce/). Engine, core and web page don't use JUCE.
 - **Barlow Condensed and Mr Dafoe**, the lettering, under the SIL Open Font License.
+- **The riffs of the web page**, by TONE3000 and its contributors, under the MIT licence. They are not copied here.
 
 ## Trademarks
 

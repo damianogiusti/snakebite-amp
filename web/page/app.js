@@ -4,6 +4,7 @@ import { CabinetSelector, Knob, Lamp, Sheet, Tape, element, print, spot } from "
 import { loadDomain } from "./engine.js";
 import { isPhone, layoutFor, WIDE } from "./layouts.js";
 import { useGlyphs } from "./marker.js";
+import { RIFFS } from "./riffs.js";
 import { Tuner } from "./tuner.js";
 
 const italian = navigator.language.toLowerCase().startsWith("it");
@@ -32,10 +33,9 @@ function stripOutline(degrees) {
 }
 
 class App {
-  constructor(domain, stage, hasRiff) {
+  constructor(domain, stage) {
     this.domain = domain;
     this.stage = stage;
-    this.hasRiff = hasRiff;
     this.presets = domain.presets;
     this.parameters = domain.catalogue.parameters;
     this.indexOf = new Map(this.parameters.map((p, i) => [p.id, i]));
@@ -180,15 +180,15 @@ class App {
     this.help = element(this.footer, "div", "help", { role: "status" });
     const tapes = element(this.footer, "div", "tapes");
     const sources = [
-      ["riff", t("Riff", "Riff"), t("Suona una chitarra registrata in diretta", "Plays a guitar recorded direct"), () => this.play("riff", () => this.rig.playRiff())],
+      ["riff", t("Riff", "Riff"), t("Sceglie un riff con cui provare l'ampli", "Picks a riff to try the amp with"), () => this.openRiffs()],
       ["file", t("File", "File"), t("Suona una registrazione di chitarra pulita", "Plays a recording of a clean guitar"), () => this.pickFile("audio-file", file => this.play("file", () => this.rig.playFile(file)))],
       ["guitar", t("Chitarra", "Guitar"), t("Usa la chitarra collegata al dispositivo. Usare le cuffie", "Uses the guitar connected to the device. Wear headphones"), () => this.play("guitar", () => this.rig.playGuitar())]
-    ].filter(([kind]) => kind !== "riff" || this.hasRiff);
+    ];
     this.sources = sources.map(([kind, words, help, start], i) => {
       const slot = [0, 2, 3][i], from = WIDE.slots[slot];
       const tape = new Tape(tapes, words, help, {
         w: 190, h: 56, angle: TAPE_ANGLES[slot], seed: 11 + i, cap: 27, loose: true,
-        onClick: () => { if (this.rig.kind === kind) this.rig.stop(); else start(); }
+        onClick: () => { if (this.rig.kind === kind && kind !== "riff") this.rig.stop(); else start(); }
       });
       tape.root.style.setProperty("--from", `${-(from.x - 95)}px ${-(from.y - WIDE.slotTape - 28)}px`);
       tape.root.style.setProperty("--outline", stripOutline(TAPE_ANGLES[slot]));
@@ -248,15 +248,42 @@ class App {
   async play(kind, start) {
     try { await start(); } catch (error) {
       console.error(error);
-      this.say(kind === "guitar" ? t("Ingresso audio non disponibile", "Audio input not available") : t("File audio non leggibile", "Unreadable audio file"));
+      this.say(this.failure(kind));
     }
     this.refreshSources();
+  }
+
+  failure(kind) {
+    switch (kind) {
+      case "guitar": return t("Ingresso audio non disponibile", "Audio input not available");
+      case "riff": return t("Riff non disponibile. Controllare la connessione", "Riff not available. Check the connection");
+      default: return t("File audio non leggibile", "Unreadable audio file");
+    }
+  }
+
+  // Picking another one while a riff plays switches to it without a gap.
+  openRiffs() {
+    const playing = this.rig.kind === "riff";
+    const riffs = RIFFS.map((riff, i) => ({ text: riff.name, act: () => this.playRiff(riff), marked: playing && riff === this.riff, gap: playing && i === 0 }));
+    const rows = playing ? [{ text: "Stop", act: () => this.rig.stop() }, ...riffs] : riffs;
+    this.sheet.show(t("Riff di TONE3000", "Riffs by TONE3000"), rows, this.above(this.sources[0].tape));
+  }
+
+  async playRiff(riff) {
+    const wanted = this.riffWanted = riff;
+    this.say(t("Caricamento: ", "Loading: ") + riff.name);
+    await this.play("riff", async () => {
+      await this.rig.playRiff(riff);
+      if (wanted !== this.riffWanted) return;
+      if (this.rig.kind === "riff") this.riff = riff;
+      this.say("");
+    });
   }
 
   refreshSources() {
     for (const { kind, words, tape } of this.sources) {
       const on = this.rig.kind === kind;
-      tape.write(on ? "Stop" : words);
+      tape.write(!on ? words : kind === "riff" ? this.riff?.name ?? words : "Stop");
       tape.root.classList.toggle("lit", on);
     }
   }
@@ -334,6 +361,12 @@ class App {
     });
   }
 
+  // Where a tape of the footer is, on the stage: the paper opens over it.
+  above(tape) {
+    const from = tape.root.getBoundingClientRect(), stage = this.stage.getBoundingClientRect();
+    return { x: (from.left + from.width / 2 - stage.left) / this.scale, y: (from.top - stage.top) / this.scale };
+  }
+
   near(tape) { return { x: parseFloat(tape.root.style.left) - 60, y: parseFloat(tape.root.style.top) + 48 }; }
 
   openPresets() {
@@ -380,4 +413,4 @@ const stage = document.getElementById("stage");
 document.documentElement.lang = italian ? "it" : "en";
 const domain = await loadDomain();
 useGlyphs(domain.catalogue.glyphs);
-window.snakebite = new App(domain, stage, await AudioRig.hasRiff());
+window.snakebite = new App(domain, stage);

@@ -3,7 +3,8 @@
 // A graph is cheap to make once the engine is prepared, and it is thrown away
 // whenever the page has been in the background: phones take the output from a
 // page they hide and slow its audio thread down, and neither always recovers.
-const RIFF = "riff.wav";
+import { loadRiff } from "./riffs.js";
+
 const TAIL_SECONDS = 2;      // what rings on after a stop, before the processor rests
 const RESUME_TIMEOUT = 2000; // ms
 
@@ -17,7 +18,8 @@ export class AudioRig {
     this.onReport = () => {};
     this.onStopped = () => {};
     this.kind = null;          // "riff", "file" or "guitar" while something plays
-    this.request = 0;          // the latest thing asked for: older ones give up
+    this.request = null;       // the latest thing asked for: older ones give up
+    this.starting = null;      // the same, until it plays
     this.settings = new Map(); // what a new graph has to be told, by message type
     this.engines = new Map();  // sample rate -> the prepared engine's memory
     this.graph = this.makeGraph("interactive");
@@ -83,6 +85,7 @@ export class AudioRig {
   }
 
   renew(latencyHint) {
+    this.release();
     if (this.graph.context.state !== "closed") this.graph.context.close();
     this.graph = this.makeGraph(latencyHint);
     this.stale = false;
@@ -106,7 +109,7 @@ export class AudioRig {
   }
 
   // The engine costs as much for silence as for music, so it stops when nothing plays.
-  rest() { if (!this.kind && this.graph.context.state === "running") this.graph.context.suspend(); }
+  rest() { if (!this.kind && !this.starting && this.graph.context.state === "running") this.graph.context.suspend(); }
 
   // ---- settings
 
@@ -133,10 +136,7 @@ export class AudioRig {
 
   // ---- sources
 
-  // The recording served next to the page, if there is one (see SNAKEBITE_RIFF in CMakeLists.txt).
-  static async hasRiff() { return (await fetch(RIFF, { method: "HEAD" })).ok; }
-
-  playRiff() { return this.playRecording("riff", async () => (await fetch(RIFF)).arrayBuffer()); }
+  playRiff(riff) { return this.playRecording("riff", () => loadRiff(riff)); }
   playFile(file) { return this.playRecording("file", () => file.arrayBuffer()); }
 
   playRecording(kind, read) {
@@ -160,24 +160,38 @@ export class AudioRig {
     });
   }
 
+  // What is playing goes on until the next thing is ready.
   async start(kind, makeSource) {
-    this.stop();
-    const request = this.request;
-    const { context, node } = await this.open(kind);
-    const playing = await makeSource(context);
-    if (request !== this.request || context !== this.graph.context) { playing.release(); return; } // changed their mind meanwhile
-    playing.source.connect(node);
-    this.playing = playing;
-    this.kind = kind;
+    const request = this.request = this.starting = {};
+    try {
+      const { context, node } = await this.open(kind);
+      const playing = await makeSource(context);
+      if (request !== this.request || context !== this.graph.context) { playing.release(); return; } // changed their mind meanwhile
+      this.release();
+      playing.source.connect(node);
+      this.playing = playing;
+      this.kind = kind;
+    } finally {
+      if (this.starting === request) this.starting = null;
+      this.restSoon();
+    }
   }
 
   stop() {
-    ++this.request;
+    this.request = this.starting = null;
+    this.release();
+    this.restSoon();
+    this.onStopped();
+  }
+
+  release() {
     this.playing?.source.disconnect();
     this.playing?.release();
     this.playing = this.kind = null;
+  }
+
+  restSoon() {
     clearTimeout(this.resting);
     this.resting = setTimeout(() => this.rest(), TAIL_SECONDS * 1000);
-    this.onStopped();
   }
 }
