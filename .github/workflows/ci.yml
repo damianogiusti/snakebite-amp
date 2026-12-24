@@ -50,16 +50,7 @@ jobs:
           name: Snakebite-page
           path: build-wasm/page
           retention-days: 14
-      # Caches on the way keep some files for hours and others for minutes. With each version in a
-      # folder of its own, a visitor never gets the script of one and the engine of another.
-      - name: Give this version its own folder
-        run: |
-          version="${GITHUB_SHA::12}"
-          mkdir -p site
-          cp -R build-wasm/page "site/$version"
-          mv "site/$version/index.html" site/index.html
-          sed -i "s#<meta charset=\"utf-8\">#&\n<base href=\"$version/\">#" site/index.html
-          grep -q "<base href" site/index.html
+      - run: web/site.sh "${GITHUB_SHA::12}" site
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

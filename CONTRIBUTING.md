@@ -10,6 +10,7 @@ Dependencies point inwards. The domain knows nothing about JUCE, files, windows 
 | `core/` | Signal chain, parameter list, factory presets, preset rules | `engine/` |
 | `plugin/` | JUCE adapters: host, window, files, language, standalone app | `core/`, `engine/`, JUCE |
 | `web/` | Browser adapters: bridge, audio worklet, page, local storage | `core/`, `engine/`, the browser |
+| `landing/` | The presentation page. Its formulas and values repeat the engine's: change them together | the browser |
 | `tests/` | `PresetLibraryTest`, `SignalChainTest` and `EngineTest` need no JUCE; `PluginTest` drives the real plugin | everything |
 | `tools/`, `art/` | Bench measurements; renderer of the window's pictures | `engine/` |
 

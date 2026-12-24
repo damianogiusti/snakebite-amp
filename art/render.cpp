@@ -1,7 +1,7 @@
 // Offline renderer for the plugin's artwork: the amp, the knob frames and the
 // toggle switch are height fields lit by a photo-studio environment.
-// render head mask.pgm out.pam samples ink.pgm plate [tall], or knob|lever|selector|lamp   (lengths are in window
-// points)
+// render head mask.pgm out.pam samples ink.pgm plate [tall], or knob|lever|selector|lamp|turns|tape|cloth|gold|black
+// (lengths are in window points)
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -360,6 +360,7 @@ static float slotY(int i) {
 } // switch centre; tape sits 104 above, lamp 52
 static thread_local float tTurn = 0;
 static bool gLit = false;
+static bool gPointer = true; // off: the knob without its white line, which a page can then turn by itself
 static constexpr float KS = 84, RW = 60, RH = 96;
 static Point knob(float x, float y) {
     x -= KS / 2;
@@ -378,7 +379,7 @@ static Point knob(float x, float y) {
         if (r < rt)
             p.h = top + round_(rt - r, 2.2f);
         const float off = std::remainder(a, 6.2831853f) * r;
-        if (std::cos(a) > 0 && std::abs(off) < 1.5f && r > 15.5f) {
+        if (gPointer && std::cos(a) > 0 && std::abs(off) < 1.5f && r > 15.5f) {
             p.m = Pointer;
         }
         if (r < 15.8f) {
@@ -978,6 +979,43 @@ int main(int argc, char** argv) {
                 std::memcpy(&sheet.px[((size_t(f / cols) * n + y) * sheet.w + size_t(f % cols) * n) * 4],
                             &out[f].px[size_t(y) * n * 4], size_t(n) * 16);
         save(sheet, argv[3]);
+    } else if (what == "turns") {
+        // The knob at six steps between one flute and the next: seen in turn, they make it spin.
+        constexpr int kSteps = 6, kFlutes = 24;
+        gPointer = false;
+        for (int step = 0; step < kSteps; ++step) {
+            const float turn = 6.2831853f / kFlutes * float(step) / kSteps;
+            save(render(
+                     [turn](float x, float y) {
+                         tTurn = turn;
+                         return knob(x, y);
+                     },
+                     KS, KS, 2, 4, spp, true),
+                 (std::string(argv[3]) + std::to_string(step) + ".pam").c_str());
+        }
+    } else if (what == "tape") { // a loose strip
+        save(render(
+                 [](float x, float y) {
+                     Point p{0, -1};
+                     strip(p, x, y, 110, 26, 98, 0, .6f, 31);
+                     return p;
+                 },
+                 220, 52, 2, 3, spp, true),
+             argv[3]);
+    } else if (what == "cloth" || what == "gold" || what == "black") { // bare materials, to lay a page on
+        const int material = what == "cloth" ? Cloth : what == "gold" ? Gold : Black;
+        const float w = 1100, h = material == Black ? 260 : 520;
+        gCx = w / 2;
+        gCy = h * .55f;
+        save(render(
+                 [material](float x, float y) {
+                     return Point{material == Cloth   ? weave(x, y) + noise(x * .012f, y * .02f, 14)
+                                  : material == Black ? .02f * noise(x * .05f, y * 6, 21)
+                                                      : 0.f,
+                                  material};
+                 },
+                 w, h, 2, 2, spp, false),
+             argv[3]);
     } else if (what == "selector") {
         int k = 0;
         for (float deg : {-110.f, -55.f, 0.f, 55.f, 110.f}) {

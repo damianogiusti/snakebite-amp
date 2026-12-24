@@ -1,7 +1,8 @@
 # Snakebite
 
 A hard-rock tube guitar amp for the Mac: Audio Unit, VST3 and standalone app. It also runs in the browser:
-**[try it here](https://www.damianogiusti.com/snakebite-amp/)**, with ready-made riffs, a recording or your own guitar.
+**[try it here](https://www.damianogiusti.com/snakebite-amp/play/)**, with ready-made riffs, a recording or your own guitar.
+[The presentation](https://www.damianogiusti.com/snakebite-amp/) shows the schematics and what each knob does.
 
 ![The amp](docs/amp.jpg)
 
@@ -29,7 +30,7 @@ in the build folder. The app is `build-plugin/Snakebite_artefacts/Release/Standa
 
 ## Run it in the browser
 
-The [public page](https://www.damianogiusti.com/snakebite-amp/) follows `main`. To build it yourself you need
+The [public page](https://www.damianogiusti.com/snakebite-amp/play/) follows `main`; `web/site.sh` lays it out with the presentation. To build it yourself you need
 [Emscripten](https://emscripten.org) (CI uses 7.0.5) and any static web server.
 
     emcmake cmake -S . -B build-wasm -DSNAKEBITE_PLUGIN=OFF
@@ -64,6 +65,7 @@ Presets and the board are kept in `~/Library/Application Support/Snakebite`.
 | `plugin/` | JUCE adapters: host, window, preset files, standalone app |
 | `web/` | Browser adapters: audio worklet, page, preset storage |
 | `tests/`, `tools/` | Checks; bench measurements and offline rendering |
+| `landing/` | Presentation page in plain HTML and JavaScript, in Italian and English: schematics, signal chain, measured curves |
 | `art/` | Renderer of the window's pictures: `./art/make.sh 30` rebuilds `plugin/images` and `web/images` |
 
 Architecture, rules and tests are in [CONTRIBUTING.md](CONTRIBUTING.md). Engine and core build and test without JUCE:

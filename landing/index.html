@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snakebite, a high-gain guitar amp</title>
+<meta name="description" content="A high-gain tube head simulator with two lead circuits, three 4x12 cabinets, effects and an IR loader. Try it in the browser.">
+<script>
+  // Before anything is drawn, so that the page never shows the other language first.
+  (() => {
+    let chosen = null;
+    try { chosen = localStorage.getItem("language"); } catch {}
+    if (!/^it\b/i.test(chosen ?? navigator.language)) return;
+    document.documentElement.lang = "it";
+    document.title = "Snakebite, ampli high gain per chitarra";
+    document.querySelector("meta[name=description]").content = "Simulatore di testata valvolare high gain con due circuiti lead, tre casse 4x12, effetti e IR loader. Si prova nel browser.";
+  })();
+</script>
+<meta name="theme-color" content="#2b2923">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic+Expanded+One&family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section class="hero grille" id="inizio">
+  <div class="wrap">
+    <header>
+      <a class="logo" href="#inizio">Snakebite</a>
+      <nav><a href="#controlli"><span lang="it">Controlli</span><span lang="en">Controls</span></a><a href="#circuito"><span lang="it">Circuito</span><span lang="en">Circuit</span></a><a href="#cabinet">Cabinet</a><button type="button" id="language"></button></nav>
+    </header>
+    <h1><span lang="it">La testata high gain con due circuiti lead</span><span lang="en">The high-gain head with two lead circuits</span></h1>
+    <div class="pitch">
+      <p><span lang="it">Il #34 è un JCM800 modificato, con l'attacco asciutto e i medi in avanti. L'AFD100 aggiunge uno stadio di gain, più saturazione e più basse. Heat li miscela, dal crunch ritmico ai lead con sustain.</span><span lang="en">The #34 is a hot-rodded JCM800, with a dry attack and forward mids. The AFD100 adds a gain stage, with more saturation and a fuller low end. Heat blends the two, from rhythm crunch to singing leads.</span></p>
+      <p class="actions"><a class="tape" href="play/"><img lang="it" src="images/tape-play.webp" width="220" height="52" alt="Provalo ora"><img lang="en" src="images/tape-play-en.webp" width="220" height="52" alt="Try it now"></a><a href="https://github.com/damianogiusti/snakebite-amp"><span lang="it">Codice su GitHub</span><span lang="en">Code on GitHub</span></a></p>
+    </div>
+  </div>
+</section>
+
+<main>
+<section class="amp" id="controlli">
+  <div class="wrap title">
+    <h2><span lang="it">Controlli</span><span lang="en">Controls</span></h2>
+    <p class="lead"><span lang="it">Gira una manopola per sapere cosa fa.</span><span lang="en">Turn a knob to see what it does.</span></p>
+  </div>
+  <div class="gold"><div class="wrap knobs" id="panel"></div></div>
+  <div class="black"><div class="wrap lower"><div class="knobs" id="side"></div><div class="choices" id="cabinets"></div><div class="choices" id="pedals"></div></div></div>
+  <div class="reading" id="reading">
+    <div class="wrap">
+      <h3 id="name" aria-live="polite"></h3>
+      <div class="words" id="words">
+        <ol class="chain" id="chain"></ol>
+        <p id="does" class="does"></p>
+        <p id="inside"></p>
+      </div>
+      <figure>
+        <div class="curve-area" id="response"></div>
+        <figcaption><span lang="it">dB rispetto al preset Appetite, misurati con un humbucker</span><span lang="en">dB against the Appetite preset, measured with a humbucker</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="bench" id="circuito">
+  <div class="wrap">
+    <h2><span lang="it">Circuito</span><span lang="en">Circuit</span></h2>
+    <p class="lead"><span lang="it">Tre testate in un solo ampli: il JCM800 2203 con la modifica S.I.R. #34, l'AFD100 e il limitatore a diodi della Silver Jubilee. In rosso i componenti collegati alle manopole.</span><span lang="en">Three heads in one amp: the JCM800 2203 with the S.I.R. #34 mod, the AFD100 and the diode limiter of the Silver Jubilee. Parts wired to a knob are drawn in red.</span></p>
+    <p class="hint"><span lang="it">Scorri lateralmente per vedere lo schema completo.</span><span lang="en">Swipe sideways to see the whole schematic.</span></p>
+    <article class="sheet">
+      <header><h3><span lang="it">Stadio d'ingresso</span><span lang="en">Input stage</span></h3><span><span lang="it">Foglio 1 di 4</span><span lang="en">Sheet 1 of 4</span></span></header>
+      <div class="drawing" id="sheet-input" tabindex="0"></div>
+      <p><span lang="it">Triodo 12AX7 con condensatore di catodo da 680n, seguito dalla rete di Gain. Tight regola la quantità di basse che raggiunge gli stadi successivi, per ritmiche compatte anche con accordature ribassate.</span><span lang="en">A 12AX7 triode with a 680n cathode bypass cap, followed by the Gain network. Tight sets how much low end reaches the stages that follow, keeping rhythm parts focused even in dropped tunings.</span></p>
+    </article>
+    <article class="sheet">
+      <header><h3><span lang="it">Preamplificatore</span><span lang="en">Preamp</span></h3><span><span lang="it">Foglio 2 di 4</span><span lang="en">Sheet 2 of 4</span></span></header>
+      <div class="drawing" id="sheet-paths" tabindex="0"></div>
+      <p><span lang="it">Due percorsi in parallelo. Il #34, da JCM800, usa uno stadio con bias freddo; l'AFD100 ne mette due in cascata. Ognuno ha il proprio limitatore Angry, ispirato alla Silver Jubilee, e il proprio cathode follower, che arrotonda i picchi e addolcisce l'attacco. Heat regola la miscela.</span><span lang="en">Two paths in parallel. The #34, JCM800 style, has one cold-biased stage; the AFD100 puts two in cascade. Each has its own Angry limiter, inspired by the Silver Jubilee, and its own cathode follower, which rounds off peaks and softens the attack. Heat sets the blend.</span></p>
+    </article>
+    <article class="sheet">
+      <header><h3>Tone stack</h3><span><span lang="it">Foglio 3 di 4</span><span lang="en">Sheet 3 of 4</span></span></header>
+      <div class="split"><div class="drawing" id="sheet-tone" tabindex="0"></div><div><div class="curve-area" id="tone-curve"></div><div class="knobs three" id="tone-knobs"></div></div></div>
+      <p><span lang="it">Il tone stack del JCM800: passivo, a tre bande, 33k e 470p con due condensatori da 22n. I controlli interagiscono tra loro come sull'hardware.</span><span lang="en">The JCM800 tone stack: passive, three bands, 33k and 470p with two 22n caps. The controls interact, just as they do on the hardware.</span></p>
+    </article>
+    <article class="sheet">
+      <header><h3><span lang="it">Finale di potenza</span><span lang="en">Power amp</span></h3><span><span lang="it">Foglio 4 di 4</span><span lang="en">Sheet 4 of 4</span></span></header>
+      <div class="drawing" id="sheet-power" tabindex="0"></div>
+      <p><span lang="it">Quattro 6550 in push-pull, come sull'AFD100, con trasformatore d'uscita, controreazione e carico reattivo della cassa. Presence agisce sulla controreazione. Feel regola il sag dell'alimentazione, da una risposta immediata a una più compressa ed elastica.</span><span lang="en">Four 6550s in push-pull, as in the AFD100, with output transformer, negative feedback and the reactive load of the cabinet. Presence works on the feedback loop. Feel sets how much the power supply sags, from an immediate response to a more compressed, elastic one.</span></p>
+    </article>
+    <p class="small"><span lang="it">Schemi semplificati. I valori sono quelli usati da Snakebite; i componenti senza valore completano il disegno. Il filtro d'ingresso a 6,5 kHz e il sustain automatico lavorano in digitale e non sono disegnati.</span><span lang="en">Simplified schematics. Values are the ones Snakebite uses; parts without a value complete the drawing. The 6.5 kHz input filter and the automatic sustain are digital and are not drawn.</span></p>
+  </div>
+</section>
+
+<section class="cabinet" id="cabinet">
+  <div class="wrap">
+    <h2><span lang="it">Cabinet e IR loader</span><span lang="en">Cabinets and IR loader</span></h2>
+    <div class="pair">
+      <div class="names" id="cab-names"></div>
+      <div class="curve-area tall" id="cab-curve"></div>
+    </div>
+    <p class="lead" id="cab-text" aria-live="polite"></p>
+    <p class="loader"><span lang="it">L'IR loader accetta file WAV e AIFF, per usare le casse che hai già.</span><span lang="en">The IR loader takes WAV and AIFF files, for the cabinets you already own.</span></p>
+  </div>
+</section>
+
+<section class="extras wrap">
+  <h2><span lang="it">Effetti</span><span lang="en">Effects</span></h2>
+  <div class="columns">
+    <p><b>Swell</b> <span lang="it">Attacchi in dissolvenza automatici, come con il volume della chitarra. Rise regola la velocità.</span><span lang="en">Automatic fade-ins, like rolling up the guitar's volume knob. Rise sets the speed.</span></p>
+    <p><b>Wah</b> <span lang="it">Posizione fissa, automazione dalla DAW o controllo con la dinamica della plettrata.</span><span lang="en">Set it in one position, automate it from the DAW or let your picking dynamics drive it.</span></p>
+    <p><b>Boost</b> <span lang="it">Fino a 10 dB in ingresso con enfasi sui medi, per portare avanti gli assoli.</span><span lang="en">Up to 10 dB into the amp with a midrange lift, to push solos forward.</span></p>
+    <p><b>Chorus</b> <span lang="it">Stereo, con Rate, Depth e Mix.</span><span lang="en">Stereo, with Rate, Depth and Mix.</span></p>
+    <p><b>Delay</b> <span lang="it">Fino a un secondo, con ripetizioni che si scuriscono a ogni passaggio.</span><span lang="en">Up to one second, with repeats that get darker each time round.</span></p>
+    <p><b>Room</b> <span lang="it">Riverbero ambiente stereo, per dare profondità in cuffia.</span><span lang="en">Stereo room reverb, for depth on headphones.</span></p>
+  </div>
+</section>
+</main>
+
+<section class="back" id="specifiche">
+  <div class="wrap">
+    <a class="tape" href="play/"><img lang="it" src="images/tape-play.webp" width="220" height="52" alt="Provalo ora"><img lang="en" src="images/tape-play-en.webp" width="220" height="52" alt="Try it now"></a>
+    <p class="lead"><span lang="it">La versione browser include tutti i controlli, i preset e 28 riff in DI. Collega la chitarra all'interfaccia audio e usa le cuffie.</span><span lang="en">The browser version includes every control, the presets and 28 DI riffs. Plug your guitar into your audio interface and use headphones.</span></p>
+    <p class="plaque"><span lang="it"><b>Formati</b> browser, più Audio Unit, VST3 e standalone compilabili dal codice sorgente. <b>Sistema</b> macOS 11 o successivo, Apple silicon. <b>Preset</b> cinque di fabbrica, preset utente, pedaliera con dieci footswitch. <b>Strumenti</b> accordatore, noise gate, regolazione automatica dell'ingresso. <b>Oversampling</b> 16x a 44,1 e 48 kHz. <b>Modellazione</b> basata sugli schemi di AFD100 e JCM800 2203 e sulla modifica S.I.R. #34, con un limitatore ispirato alla Silver Jubilee 2555; trasformatore, tensioni e carico della cassa sono stimati, gain staging, Smooth e Hi Cut sono sviluppati per Snakebite.</span><span lang="en"><b>Formats</b> browser, plus Audio Unit, VST3 and standalone built from source. <b>System</b> macOS 11 or later, Apple silicon. <b>Presets</b> five factory presets, user presets, a board of ten footswitches. <b>Tools</b> tuner, noise gate, automatic input level. <b>Oversampling</b> 16x at 44.1 and 48 kHz. <b>Modelling</b> based on the AFD100 and JCM800 2203 schematics and on the S.I.R. #34 mod, with a limiter inspired by the Silver Jubilee 2555; transformer, voltages and cabinet load are estimates, gain staging, Smooth and Hi Cut were developed for Snakebite.</span></p>
+    <footer>
+      <p><span lang="it">Snakebite è un progetto indipendente, non affiliato, sponsorizzato o approvato da Marshall Amplification o da alcun artista. AFD100, JCM800 e Silver Jubilee sono nomi di prodotti Marshall Amplification, citati solo per indicare gli amplificatori studiati. S.I.R. appartiene al rispettivo proprietario. Stratocaster, Celestion, Vintage 30 e Greenback appartengono ai rispettivi proprietari.</span><span lang="en">Snakebite is an independent project, not affiliated with, sponsored or endorsed by Marshall Amplification or any artist. AFD100, JCM800 and Silver Jubilee are names of Marshall Amplification products, mentioned only to identify the amplifiers that were studied. S.I.R. belongs to its respective owner. Stratocaster, Celestion, Vintage 30 and Greenback belong to their respective owners.</span></p>
+      <p><span lang="it">Licenza Apache 2.0 con Commons Clause: uso gratuito, modifica consentita, vendita non consentita.</span><span lang="en">Apache 2.0 licence with the Commons Clause: free to use and modify, not to sell.</span></p>
+    </footer>
+  </div>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>
