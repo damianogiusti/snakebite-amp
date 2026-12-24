@@ -94,6 +94,7 @@ void SignalChain::setParameters(const ParameterValues& values) {
     engine.setUseImpulse(cabinet == CabinetChoice::Impulse);
     engine.setLeadCabinet(modelOf(cabinet));
     engine.setHiCut(static_cast<double>(values[parameterIndex::kHiCut]));
+    engine.setSmooth(static_cast<double>(values[parameterIndex::kSmooth]) * 0.1);
     effects.set(effectsFrom(values));
     gate.setThreshold(static_cast<double>(values[parameterIndex::kGate]));
     room.setAmount(values[parameterIndex::kRoom] * 0.1f);

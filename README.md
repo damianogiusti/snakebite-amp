@@ -6,6 +6,7 @@ A hard-rock tube guitar amp for the Mac: Audio Unit, VST3 and standalone app. It
 ![The amp](docs/amp.jpg)
 
 - Two lead circuits blended by one knob, a power amp that sags, and three modelled 4x12 cabinets
+- Smooth, one knob that tames bright guitars before and after the distortion
 - Swell, wah and boost before the amp; chorus and delay after it; room reverb, noise gate and tuner
 - Factory presets, your own presets, and a board of ten footswitches to recall them
 - Loads your impulse responses (WAV or AIFF)
@@ -76,8 +77,11 @@ other gear.
 
 ## How the sound is made
 
-- Heat blends the two paths of the AFD100 schematic (AFD100-60-02), #34 and AFD. Gain staging departs from the schematic
+- Heat blends two circuits: #34, a JCM800 2203 with the S.I.R. #34 modification, and AFD, which adds a gain stage. The AFD100
+  schematic (AFD100-60-02) holds both; the 2203 schematic was used alongside it. Gain staging departs from the schematic
   on purpose: drive is shared across the stages.
+- Smooth works in two places: a shelf before the distortion, where fizz is born, and narrow cuts after the cabinet. At 0 the
+  signal goes through untouched. Hi Cut is a 12 dB per octave low-pass; its default, 6.5 kHz, is part of the amp's voice.
 - Angry is modelled on the Silver Jubilee's diode limiter; it is not a copy of it.
 - The output transformer, supply voltages, speaker load and cabinets are estimates. The headers of `engine/CabModel.h` and
   `core/Catalog.h` say what is documented and what is ours.
@@ -104,6 +108,6 @@ Not covered by this licence:
 
 ## Trademarks
 
-Snakebite is an independent project, not affiliated with, sponsored or endorsed by Marshall Amplification or any artist. AFD100 is a trademark of Marshall Amplification, mentioned only to identify the amplifier that was studied.
+Snakebite is an independent project, not affiliated with, sponsored or endorsed by Marshall Amplification or any artist. AFD100, JCM800 and Silver Jubilee are names of Marshall Amplification products, mentioned only to identify the amplifiers that were studied.
 
-Snakebite è un progetto indipendente, non affiliato, sponsorizzato o approvato da Marshall Amplification o da alcun artista. AFD100 è un marchio di Marshall Amplification, citato solo per indicare l'amplificatore studiato.
+Snakebite è un progetto indipendente, non affiliato, sponsorizzato o approvato da Marshall Amplification o da alcun artista. AFD100, JCM800 e Silver Jubilee sono nomi di prodotti Marshall Amplification, citati solo per indicare gli amplificatori studiati.

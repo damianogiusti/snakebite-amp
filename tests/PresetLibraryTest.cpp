@@ -38,6 +38,8 @@ void savesAndFinds() {
     check(library.find("Loud")->values.count("input") == 0, "Input is never recalled");
     check(library.find("Blues")->values.at(kPresetVolume.id) == kPresetVolume.initial,
           "a preset without a volume plays at the neutral one");
+    check(library.find("Blues")->values.at(kSmooth.id) == 0 && library.find("Appetite")->values.at(kSmooth.id) == 0,
+          "older presets and factory ones play without Smooth");
     check(! library.find("Nothing"), "an unknown preset is not found");
 }
 

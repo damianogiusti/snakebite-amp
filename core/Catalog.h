@@ -36,6 +36,15 @@ inline constexpr Knob kPresetVolume = {"pvol", "Preset volume", 5.0f,
      {"Volume salvato nel preset. Non modifica il timbro", "Volume saved with the preset. Does not affect the tone"}};
 inline float presetGain(float knob) { return knob * knob / 25.0f; }
 
+// Tames bright guitars. Off by default, so that the amp keeps its own voice.
+inline constexpr Knob kSmooth = {"smooth", "Smooth", 0,
+     {"Ammorbidisce gli acuti prima e dopo la distorsione. Valori alti per i single coil", "Softens the treble before and after the distortion. Higher settings suit single coils"}};
+
+// The amp's panel, left to right. Not the order of the parameters, which can't change.
+inline constexpr Knob kPanelKnobs[] = {
+    kLeadKnobs[0], kLeadKnobs[1], kLeadKnobs[2], kLeadKnobs[3], kLeadKnobs[4], kLeadKnobs[5], kLeadKnobs[6], kLeadKnobs[7],
+    kSmooth, kLeadKnobs[8], kLeadKnobs[9], kPresetVolume};
+
 // The row under the amp. Ranges live in Processor::layout().
 inline constexpr Knob kSideKnobs[] = {
     {"input", "Input", 0,
@@ -43,7 +52,7 @@ inline constexpr Knob kSideKnobs[] = {
     {"gate", "Gate", 0,
      {"Soglia del noise gate", "Noise gate threshold"}},
     {"hicut", "Hi Cut", 0,
-     {"Taglia le frequenze sopra il valore indicato", "Cuts frequencies above the value shown"}},
+     {"Attenua gradualmente gli acuti. Valori bassi rendono il suono più scuro", "Gently rolls off the treble. Lower values sound darker"}},
     {"room", "Room", 0,
      {"Riverbero ambiente", "Room reverb"}},
     {"output", "Output", 0,

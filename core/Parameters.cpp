@@ -79,6 +79,7 @@ std::vector<Parameter> makeParameters() {
     for (const auto& pedal : kPedals)
         for (int i = 0; i < pedal.knobs; ++i)
             all.push_back(pedalKnob(pedal, knob++));
+    all.push_back(dial(kSmooth.id, kSmooth.label, kSmooth.initial)); // newer than the rest, so it comes last
     return all;
 }
 } // namespace

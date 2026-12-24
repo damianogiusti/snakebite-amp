@@ -615,9 +615,8 @@ SnakebiteEditor::SnakebiteEditor(SnakebiteProcessor& p)
     setLookAndFeel(&look);
     setWantsKeyboardFocus(true);
     setOpaque(true);
-    for (auto& k : kLeadKnobs)
+    for (auto& k : kPanelKnobs)
         addChildComponent(lead.add(new KnobView(p, k, kInk)));
-    addChildComponent(lead.add(new KnobView(p, kPresetVolume, kInk)));
     for (auto& k : kSideKnobs)
         addChildComponent(side.add(new KnobView(p, k, kCream)));
     for (auto& k : kFxKnobs)
@@ -758,7 +757,7 @@ void SnakebiteEditor::resized() {
         c.setBounds(juce::Rectangle<int>(w, h).withCentre({x, y}));
     };
     for (int i = 0; i < lead.size(); ++i)
-        lead[i]->setBounds(130 + 84 * i - 46, 322, 92, 122);
+        lead[i]->setBounds(128 + 78 * i - 46, 322, 92, 122);
     for (int i = 0; i < side.size(); ++i)
         side[i]->setBounds(84 + 82 * i, 530, 82, 122);
     for (int i = 0, k = 0; i < pedals.size();

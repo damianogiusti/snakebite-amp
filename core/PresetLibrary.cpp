@@ -36,6 +36,7 @@ PresetData dataOf(const Preset& preset) {
         data.values[kFxKnobs[i].id] = preset.fx.knobs[i];
     data.values["cabinet"] = static_cast<float>(preset.cabinet);
     data.values[kPresetVolume.id] = preset.volume;
+    data.values[kSmooth.id] = kSmooth.initial;
     if (preset.fx.room >= 0)
         data.values["room"] = preset.fx.room;
     return data;
@@ -81,7 +82,8 @@ std::optional<PresetData> PresetLibrary::find(const std::string& name) const {
         return std::nullopt;
     for (auto it = data->values.begin(); it != data->values.end();)
         it = stores(it->first) ? std::next(it) : data->values.erase(it);
-    data->values.emplace(kPresetVolume.id, kPresetVolume.initial); // presets saved before this knob existed
+    for (const auto& knob : {kPresetVolume, kSmooth}) // for presets saved before these knobs existed
+        data->values.emplace(knob.id, knob.initial);
     return data;
 }
 

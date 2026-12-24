@@ -3,6 +3,7 @@
 #include "CabModel.h"
 #include "Dsp.h"
 #include "PowerAmp.h"
+#include "Smooth.h"
 #include <atomic>
 #include <memory>
 
@@ -290,6 +291,7 @@ public:
             lead.prepare(base * factor);
             for (int i = 0; i < kCabs; ++i)
                 leadCabs[i] = std::make_unique<Impulse>(CabModel::build(base, CabModel::Kind(i)), base, base);
+            smooth.prepare(base);
             glide = 1.0 - std::exp(-double(kControl) / (0.015 * base));
             ramp = 1.0 / (0.005 * base);
             delete pending.exchange(nullptr); // built for the old rate
@@ -303,9 +305,12 @@ public:
             leadNow.*kLeadFields[i] = leadTarget[i].load();
         lead.apply(leadNow);
         cutNow = hiCut.load();
+        smoothNow = smoothTarget.load();
         voice();
         tuneCut();
-        for (auto* q : {&edge, &bite, &body, &cut[0], &cut[1]})
+        smooth.setAmount(smoothNow);
+        smooth.reset();
+        for (auto* q : {&edge, &bite, &body, &cut})
             q->z1 = q->z2 = 0;
         for (auto& h : decim)
             h.reset();
@@ -328,6 +333,8 @@ public:
     void setOutput(double g) { store(output, g, 10.0); }
     // Closing low-pass, in Hz: the output transformer's job, and the fizz control.
     void setHiCut(double hz) { store(hiCut, std::max(hz, 1000.0), 20000.0); }
+    // Tames bright guitars, 0..1. At 0 the signal goes through untouched.
+    void setSmooth(double amount) { store(smoothTarget, amount, 1.0); }
     void setCabinet(bool on) { cabOn = on; }
     // Falls back to the built-in cabinet without forgetting the loaded impulse.
     void setUseImpulse(bool on) { useImpulse = on; }
@@ -365,7 +372,7 @@ public:
 
             double x[kMaxFactor];
             const double dry = std::isfinite(in[n]) ? std::clamp(double(in[n]), -8.0, 8.0) : 0.0;
-            x[0] = dry * inNow;
+            x[0] = smooth.beforeDistortion(dry * inNow);
             for (int st = 0, hop = factor; st < stages; ++st, hop /= 2)
                 for (int i = 0; i < factor; i += hop) {
                     double a, b;
@@ -376,7 +383,7 @@ public:
             for (int i = 0; i < factor; ++i)
                 x[i] = lead.process(x[i]);
             double y = body.process(bite.process(edge.process(cabinet(down(x)))));
-            y = cut[1].process(cut[0].process(y));
+            y = smooth.afterCabinet(cut.process(y));
             y *= duck * outNow / 40.0;
             if (! std::isfinite(y)) {
                 reset();
@@ -457,17 +464,17 @@ private:
         body.retune(Biquad::peak(750, 0.6, 10.0 * (leadNow.middle - 0.7), base));
         bite.retune(Biquad::peak(3000, 0.7, 8.0 * (leadNow.presence - 0.25), base));
     }
-    void tuneCut() { // 24 dB per octave
-        for (int i = 0; i < 2; ++i)
-            cut[i].retune(Biquad::lowpass(std::min(cutNow, 0.45 * base), i ? 1.31 : 0.54, base));
+    void tuneCut() { // 12 dB per octave
+        cut.retune(Biquad::lowpass(std::min(cutNow, 0.45 * base), M_SQRT1_2, base));
     }
     void control() {
         bool moved = false;
         for (int i = 0; i < kLead; ++i)
             moved |= approach(leadNow.*kLeadFields[i], leadTarget[i].load(std::memory_order_relaxed));
-        const double cutTarget = hiCut.load(std::memory_order_relaxed);
-        if (approach(cutNow, cutTarget))
+        if (approach(cutNow, hiCut.load(std::memory_order_relaxed)))
             tuneCut();
+        if (approach(smoothNow, smoothTarget.load(std::memory_order_relaxed)))
+            smooth.setAmount(smoothNow);
         if (moved) {
             lead.apply(leadNow);
             voice();
@@ -475,6 +482,7 @@ private:
     }
 
     std::atomic<double> leadTarget[kLead], inputVolts{2.5}, output{0.25}, hiCut{6500.0};
+    std::atomic<double> smoothTarget{0.0};
     std::atomic<bool> cabOn{true}, useImpulse{true};
     std::atomic<int> cabModel{0};
     std::atomic<Impulse*> pending{nullptr}, retired{nullptr};
@@ -482,7 +490,9 @@ private:
     std::vector<float> irSource;
     double irRate = 48000;
     double base = 0, glide = 1, ramp = 1, duck = 1, inNow = 2.5, outNow = 0.25, cutNow = 6500;
-    Biquad edge, bite, body, cut[2];
+    double smoothNow = 0;
+    Smooth smooth;
+    Biquad edge, bite, body, cut;
     int counter = 0, stages = kMaxStages, factor = kMaxFactor;
     int cabNow = 2;
     LeadParams leadNow;

@@ -65,7 +65,7 @@ extern "C" {
 
 EMSCRIPTEN_KEEPALIVE const char* catalogue() {
     return returned("{\"parameters\":" + json::list(parameters(), parameterJson) +
-                    ",\"lead\":" + json::list(kLeadKnobs, knobJson) + ",\"presetVolume\":" + knobJson(kPresetVolume) +
+                    ",\"lead\":" + json::list(kPanelKnobs, knobJson) +
                     ",\"side\":" + json::list(kSideKnobs, knobJson) + ",\"fx\":" + json::list(kFxKnobs, knobJson) +
                     ",\"pedals\":" + json::list(kPedals, pedalJson) +
                     ",\"glyphs\":" + json::list(marker::kGlyphs, glyphJson) + "}");

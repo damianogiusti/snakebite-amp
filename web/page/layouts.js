@@ -6,7 +6,7 @@ const row = (count, x, step, y) => Array.from({ length: count }, (_, i) => ({ x:
 export const WIDE = {
   name: "wide", width: 1120, height: 724,
   pictures: { amp: ["images/amp.jpg", 724], pedals: ["images/pedals.jpg", 724], board: ["images/board.jpg", 724] },
-  lead: row(11, 130, 84, 322),
+  lead: row(12, 128, 78, 322),
   side: row(5, 125, 82, 530),
   prints: [["CABINET", 610, 536, 15.8], ["SET", 166, 657, 12], ["IMPULSE", 787, 538, 15.8], ["EFFECTS", 884, 538, 15.8],
     ["TUNER", 946, 538, 15.8], ["BOARD", 1008, 538, 15.8], ["ON", 946, 556, 12], ["OFF", 946, 643, 12]],
@@ -23,7 +23,7 @@ export const WIDE = {
 export const TALL = {
   name: "tall", width: 480, height: 1180,
   pictures: { amp: ["images/tall-amp.jpg", 1180], pedals: ["images/tall-pedals.jpg", 1592], board: ["images/tall-board.jpg", 904] },
-  lead: [...row(4, 96, 96, 264), ...row(4, 96, 96, 388), ...row(3, 144, 96, 512)],
+  lead: [...row(4, 96, 96, 264), ...row(4, 96, 96, 388), ...row(4, 96, 96, 512)],
   side: row(5, 84, 78, 730),
   prints: [["CABINET", 150, 890, 15.8], ["SET", 125, 857, 12], ["IMPULSE", 350, 890, 15.8], ["EFFECTS", 110, 1026, 15.8],
     ["TUNER", 240, 1026, 15.8], ["BOARD", 370, 1026, 15.8], ["ON", 240, 1043, 12], ["OFF", 240, 1129, 12]],

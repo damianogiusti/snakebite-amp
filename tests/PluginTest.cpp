@@ -270,7 +270,7 @@ int main(int argc, char** argv) {
                                                                       BinaryData::BarlowCondensedSemiBold_ttfSize))
                 .withHeight(19));
         std::vector<Text> all;
-        for (auto& k : kLeadKnobs)
+        for (auto& k : kPanelKnobs)
             all.push_back(k.help);
         for (auto& k : kSideKnobs)
             all.push_back(k.help);
@@ -278,7 +278,6 @@ int main(int argc, char** argv) {
             all.push_back(k.help);
         for (auto& k : kPedals)
             all.push_back(k.help);
-        all.push_back(kPresetVolume.help);
         float widest = 0;
         bool both = true;
         for (auto& t : all)

@@ -26,7 +26,7 @@ const std::vector<Parameter>& parameters();
 // Where each group starts in parameters().
 namespace parameterIndex {
 inline constexpr std::size_t kLead = 0, kPresetVolume = 10, kInput = 11, kOutput = 12, kGate = 13, kRoom = 14,
-                             kHiCut = 15, kCabinet = 16, kPedals = 17, kFxKnobs = 22, kCount = 33;
+                             kHiCut = 15, kCabinet = 16, kPedals = 17, kFxKnobs = 22, kSmooth = 33, kCount = 34;
 }
 
 // The choices of the Cabinet parameter, in order.

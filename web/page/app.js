@@ -107,8 +107,8 @@ class App {
 
   buildAmp(view) {
     const at = this.layout;
-    const { lead, presetVolume, side } = this.domain.catalogue;
-    [...lead, presetVolume].forEach((k, i) => this.knob(view, k, at.lead[i]));
+    const { lead, side } = this.domain.catalogue;
+    lead.forEach((k, i) => this.knob(view, k, at.lead[i]));
     side.forEach((k, i) => this.knob(view, k, { ...at.side[i], light: true }));
     for (const label of at.prints) print(view, ...label);
     const about = element(view, "a", "print about", { ...at.about, href: ABOUT, target: "_blank", rel: "noopener" });
